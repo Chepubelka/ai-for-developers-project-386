@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5.6.2
+        with:
+          version: 2026.12.14
+          experimental: true
+      - name: Install dependencies
+        run: mise run install
+      - name: Run project checks
+        run: mise run check

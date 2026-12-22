@@ -1,0 +1,33 @@
+openapi: 3.1.0
+info:
+  title: Call Booking API
+  version: 0.0.0
+tags: []
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Check that the API is ready.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+servers:
+  - url: http://127.0.0.1:8080
+    description: Local development server
+    variables: {}
