@@ -176,7 +176,9 @@ describe("App", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "09:00 — 09:30" }));
     fireEvent.change(screen.getByLabelText("Имя"), { target: { value: "Иван Петров" } });
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ivan@example.com" } });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "  ivan@example.com  " },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Подтвердить запись" }));
 
     await waitFor(() => {

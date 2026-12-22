@@ -43,7 +43,6 @@ func NewService(
 
 func (s *Service) CreateBooking(ctx context.Context, request bookingdomain.CreateRequest) (bookingdomain.Appointment, error) {
 	request.Name = strings.TrimSpace(request.Name)
-	request.Email = strings.TrimSpace(request.Email)
 	fields := map[string]string{}
 
 	if strings.TrimSpace(request.MeetingTypeID) == "" {

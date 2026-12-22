@@ -182,7 +182,8 @@ func TestBookingRejectsInvalidGuestDetails(t *testing.T) {
 		{name: "name contains untrimmed BOM", guestName: "\uFEFFИван\uFEFF", guestEmail: "guest@example.com", wantField: "name"},
 		{name: "missing email", guestName: "Гость", guestEmail: "", wantField: "email"},
 		{name: "invalid email", guestName: "Гость", guestEmail: "not-an-email", wantField: "email"},
-		{name: "email exceeds fifty characters", guestName: "Гость", guestEmail: "a" + strings.Repeat("b", 40) + "@example.com", wantField: "email"},
+		{name: "email with surrounding whitespace", guestName: "Гость", guestEmail: " guest@example.com ", wantField: "email"},
+		{name: "email exceeds fifty characters", guestName: "Гость", guestEmail: strings.Repeat("a", 39) + "@example.com", wantField: "email"},
 	}
 
 	for _, test := range tests {
