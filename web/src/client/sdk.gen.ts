@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAdminMeetingTypeData, CreateAdminMeetingTypeErrors, CreateAdminMeetingTypeResponses, CreateGuestBookingData, CreateGuestBookingErrors, CreateGuestBookingResponses, GetAvailabilityData, GetAvailabilityErrors, GetAvailabilityResponses, GetHealthData, GetHealthResponses, ListAdminBookingsData, ListAdminBookingsErrors, ListAdminBookingsResponses, ListAdminMeetingTypesData, ListAdminMeetingTypesErrors, ListAdminMeetingTypesResponses, ListGuestMeetingTypesData, ListGuestMeetingTypesErrors, ListGuestMeetingTypesResponses } from './types.gen';
+import type { CreateAdminMeetingTypeData, CreateAdminMeetingTypeErrors, CreateAdminMeetingTypeResponses, CreateGuestBookingData, CreateGuestBookingErrors, CreateGuestBookingResponses, GetAvailabilityData, GetAvailabilityErrors, GetAvailabilityResponses, GetHealthData, GetHealthResponses, ListAdminBookingsData, ListAdminBookingsErrors, ListAdminBookingsResponses, ListGuestMeetingTypesData, ListGuestMeetingTypesErrors, ListGuestMeetingTypesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -22,11 +22,6 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * List upcoming bookings for the calendar owner.
  */
 export const listAdminBookings = <ThrowOnError extends boolean = false>(options?: Options<ListAdminBookingsData, ThrowOnError>): RequestResult<ListAdminBookingsResponses, ListAdminBookingsErrors, ThrowOnError> => (options?.client ?? client).get<ListAdminBookingsResponses, ListAdminBookingsErrors, ThrowOnError>({ url: '/api/admin/bookings', ...options });
-
-/**
- * List meeting types for the calendar owner.
- */
-export const listAdminMeetingTypes = <ThrowOnError extends boolean = false>(options?: Options<ListAdminMeetingTypesData, ThrowOnError>): RequestResult<ListAdminMeetingTypesResponses, ListAdminMeetingTypesErrors, ThrowOnError> => (options?.client ?? client).get<ListAdminMeetingTypesResponses, ListAdminMeetingTypesErrors, ThrowOnError>({ url: '/api/admin/meeting-types', ...options });
 
 /**
  * Create a meeting type for the calendar owner.

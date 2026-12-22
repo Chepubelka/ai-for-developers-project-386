@@ -9,12 +9,12 @@ import (
 )
 
 type BookingRepository struct {
-	mu       sync.RWMutex
-	bookings []bookingdomain.Booking
+	mu           sync.RWMutex
+	appointments []bookingdomain.Appointment
 }
 
 func NewBookingRepository() *BookingRepository {
-	return &BookingRepository{bookings: []bookingdomain.Booking{}}
+	return &BookingRepository{appointments: []bookingdomain.Appointment{}}
 }
 
 func (r *BookingRepository) List(ctx context.Context) ([]calendar.Interval, error) {
@@ -28,17 +28,17 @@ func (r *BookingRepository) List(ctx context.Context) ([]calendar.Interval, erro
 		return nil, err
 	}
 
-	bookings := make([]calendar.Interval, 0, len(r.bookings))
-	for _, booking := range r.bookings {
+	bookings := make([]calendar.Interval, 0, len(r.appointments))
+	for _, appointment := range r.appointments {
 		bookings = append(bookings, calendar.Interval{
-			StartsAt: booking.StartsAt,
-			EndsAt:   booking.EndsAt,
+			StartsAt: appointment.StartsAt,
+			EndsAt:   appointment.EndsAt,
 		})
 	}
 	return bookings, nil
 }
 
-func (r *BookingRepository) CreateIfAvailable(ctx context.Context, booking bookingdomain.Booking) error {
+func (r *BookingRepository) CreateIfAvailable(ctx context.Context, appointment bookingdomain.Appointment) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -49,16 +49,16 @@ func (r *BookingRepository) CreateIfAvailable(ctx context.Context, booking booki
 		return err
 	}
 
-	for _, existing := range r.bookings {
-		if booking.Overlaps(existing.Interval) {
+	for _, existing := range r.appointments {
+		if appointment.Overlaps(existing.Interval) {
 			return bookingdomain.ErrSlotUnavailable
 		}
 	}
-	r.bookings = append(r.bookings, booking)
+	r.appointments = append(r.appointments, appointment)
 	return nil
 }
 
-func (r *BookingRepository) ListBookings(ctx context.Context) ([]bookingdomain.Booking, error) {
+func (r *BookingRepository) ListBookings(ctx context.Context) ([]bookingdomain.Appointment, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -69,7 +69,7 @@ func (r *BookingRepository) ListBookings(ctx context.Context) ([]bookingdomain.B
 		return nil, err
 	}
 
-	bookings := make([]bookingdomain.Booking, len(r.bookings))
-	copy(bookings, r.bookings)
-	return bookings, nil
+	appointments := make([]bookingdomain.Appointment, len(r.appointments))
+	copy(appointments, r.appointments)
+	return appointments, nil
 }

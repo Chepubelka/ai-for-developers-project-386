@@ -93,13 +93,21 @@ function assertTrimmedNameConstraints(schema, maxLength, description) {
   );
   assert.ok(nameSchema.pattern, `${description} must reject whitespace-only input by pattern`);
 
-  const pattern = new RegExp(nameSchema.pattern);
+  const pattern = new RegExp(nameSchema.pattern, "u");
   assert.ok(
     pattern.test(`  ${"A".repeat(maxLength)}  `),
     `${description} must allow a trimmed maximum`,
   );
   assert.ok(!pattern.test(""), `${description} must be required`);
   assert.ok(!pattern.test(" \t\n"), `${description} must reject whitespace-only input`);
+  assert.ok(
+    !pattern.test("\u0085"),
+    `${description} must reject NEL-only input because the server trims it`,
+  );
+  assert.ok(
+    pattern.test("\u0085A\u0085"),
+    `${description} must allow nonblank input surrounded by NEL whitespace`,
+  );
   assert.ok(
     !pattern.test("A".repeat(maxLength + 1)),
     `${description} must reject an overlong trimmed value`,
@@ -140,9 +148,12 @@ const openApiDocument = parse(
 const healthOperation = openApiDocument.paths?.["/health"]?.get;
 assert.ok(healthOperation, "OpenAPI contract must define GET /health");
 const meetingTypesPath = "/api/admin/meeting-types";
-const listMeetingTypesOperation = openApiDocument.paths?.[meetingTypesPath]?.get;
 const createMeetingTypeOperation = openApiDocument.paths?.[meetingTypesPath]?.post;
-assert.ok(listMeetingTypesOperation, "OpenAPI contract must define GET /api/admin/meeting-types");
+assert.equal(
+  openApiDocument.paths?.[meetingTypesPath]?.get,
+  undefined,
+  "OpenAPI contract must not define unrequested GET /api/admin/meeting-types",
+);
 assert.ok(createMeetingTypeOperation, "OpenAPI contract must define POST /api/admin/meeting-types");
 const adminBookingsPath = "/api/admin/bookings";
 const listAdminBookingsOperation = openApiDocument.paths?.[adminBookingsPath]?.get;
@@ -187,11 +198,6 @@ function jsonResponseSchema(operation, status, description) {
 }
 
 const healthSuccess = jsonResponseSchema(healthOperation, "200", "GET /health");
-const listMeetingTypesSuccess = jsonResponseSchema(
-  listMeetingTypesOperation,
-  "200",
-  "GET /api/admin/meeting-types",
-);
 const listAdminBookingsSuccess = jsonResponseSchema(
   listAdminBookingsOperation,
   "200",
@@ -314,6 +320,12 @@ try {
   assertMatchesSchema(emptyGuestCatalog, listGuestMeetingTypesSuccess.schema, openApiDocument);
   assert.deepEqual(emptyGuestCatalog, []);
 
+  const unrequestedAdminCatalogResponse = await fetch(
+    `http://127.0.0.1:${address.port}${meetingTypesPath}`,
+    { signal: AbortSignal.timeout(1000) },
+  );
+  assert.equal(unrequestedAdminCatalogResponse.status, 405);
+
   const createMeetingType = async (input) =>
     fetch(`http://127.0.0.1:${address.port}${meetingTypesPath}`, {
       method: "POST",
@@ -339,26 +351,17 @@ try {
     openApiDocument,
   );
 
-  const listResponse = await fetch(`http://127.0.0.1:${address.port}${meetingTypesPath}`, {
+  const listResponse = await fetch(`http://127.0.0.1:${address.port}${guestMeetingTypesPath}`, {
     signal: AbortSignal.timeout(1000),
   });
   assert.equal(listResponse.status, 200);
   assert.equal(
     listResponse.headers.get("content-type")?.split(";")[0],
-    listMeetingTypesSuccess.contentType,
+    listGuestMeetingTypesSuccess.contentType,
   );
   const listedMeetingTypes = await listResponse.json();
-  assertMatchesSchema(listedMeetingTypes, listMeetingTypesSuccess.schema, openApiDocument);
+  assertMatchesSchema(listedMeetingTypes, listGuestMeetingTypesSuccess.schema, openApiDocument);
   assert.deepEqual(listedMeetingTypes, [meetingTypeInput]);
-
-  const guestCatalogResponse = await fetch(
-    `http://127.0.0.1:${address.port}${guestMeetingTypesPath}`,
-    { signal: AbortSignal.timeout(1000) },
-  );
-  assert.equal(guestCatalogResponse.status, 200);
-  const guestCatalog = await guestCatalogResponse.json();
-  assertMatchesSchema(guestCatalog, listGuestMeetingTypesSuccess.schema, openApiDocument);
-  assert.deepEqual(guestCatalog, [meetingTypeInput]);
 
   const availabilityResponse = await fetch(
     `http://127.0.0.1:${address.port}${availabilityPath}?meetingTypeId=${meetingTypeInput.id}`,

@@ -99,7 +99,7 @@ func TestOwnerCanListUpcomingBookings(t *testing.T) {
 		},
 	}
 	for _, booking := range bookings {
-		err := store.CreateIfAvailable(context.Background(), bookingdomain.Booking{
+		err := store.CreateIfAvailable(context.Background(), bookingdomain.Appointment{
 			Interval:        calendar.Interval{StartsAt: booking.startsAt, EndsAt: booking.endsAt},
 			MeetingTypeID:   booking.meetingTypeID,
 			MeetingTypeName: booking.meetingTypeName,
@@ -420,10 +420,19 @@ func newBookingHandlerWithBarrier(t *testing.T, synchronize bool) http.Handler {
 	t.Helper()
 
 	meetingTypes := meetingtypeapplication.NewService(meetingtypememory.NewMeetingTypeRepository())
-	if _, err := meetingTypes.Create(context.Background(), "intro-call", "Знакомство", "Короткий разговор", 30); err != nil {
+	if _, err := meetingTypes.Create(context.Background(), meetingtypeapplication.CreateMeetingTypeCommand{
+		ID:              "intro-call",
+		Name:            "Знакомство",
+		Description:     "Короткий разговор",
+		DurationMinutes: 30,
+	}); err != nil {
 		t.Fatalf("create meeting type: %v", err)
 	}
-	if _, err := meetingTypes.Create(context.Background(), "long-call", "Длинный звонок", "", 60); err != nil {
+	if _, err := meetingTypes.Create(context.Background(), meetingtypeapplication.CreateMeetingTypeCommand{
+		ID:              "long-call",
+		Name:            "Длинный звонок",
+		DurationMinutes: 60,
+	}); err != nil {
 		t.Fatalf("create second meeting type: %v", err)
 	}
 

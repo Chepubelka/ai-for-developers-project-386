@@ -30,7 +30,11 @@ func newAvailabilityHandler(t *testing.T, duration int, bookings []calendar.Inte
 	t.Helper()
 
 	meetingTypeService := meetingtypeapplication.NewService(meetingtypememory.NewMeetingTypeRepository())
-	if _, err := meetingTypeService.Create(context.Background(), "intro-call", "Intro call", "", duration); err != nil {
+	if _, err := meetingTypeService.Create(context.Background(), meetingtypeapplication.CreateMeetingTypeCommand{
+		ID:              "intro-call",
+		Name:            "Intro call",
+		DurationMinutes: duration,
+	}); err != nil {
 		t.Fatalf("create meeting type: %v", err)
 	}
 
@@ -113,10 +117,18 @@ func TestGuestCanBrowseAvailabilityAcrossTheNextFourteenCalendarDates(t *testing
 
 func TestGuestAvailabilityOmitsOverlappingStartAfterAnotherTypeIsBooked(t *testing.T) {
 	meetingTypes := meetingtypeapplication.NewService(meetingtypememory.NewMeetingTypeRepository())
-	if _, err := meetingTypes.Create(context.Background(), "intro-call", "Intro call", "", 30); err != nil {
+	if _, err := meetingTypes.Create(context.Background(), meetingtypeapplication.CreateMeetingTypeCommand{
+		ID:              "intro-call",
+		Name:            "Intro call",
+		DurationMinutes: 30,
+	}); err != nil {
 		t.Fatalf("create short meeting type: %v", err)
 	}
-	if _, err := meetingTypes.Create(context.Background(), "long-call", "Long call", "", 60); err != nil {
+	if _, err := meetingTypes.Create(context.Background(), meetingtypeapplication.CreateMeetingTypeCommand{
+		ID:              "long-call",
+		Name:            "Long call",
+		DurationMinutes: 60,
+	}); err != nil {
 		t.Fatalf("create long meeting type: %v", err)
 	}
 

@@ -7,6 +7,19 @@ const openApi = parse(
   await readFile(new URL("../contract/openapi/openapi.yaml", import.meta.url), "utf8"),
 );
 const guestNamePattern = openApi.components.schemas.CreateBookingRequest.properties.name.pattern;
+const meetingTypeNamePattern =
+  openApi.components.schemas.CreateMeetingTypeRequest.properties.name.pattern;
+
+test("meeting-type name contract matches Go strings.TrimSpace semantics", () => {
+  const matches = new RegExp(meetingTypeNamePattern, "u");
+
+  assert.doesNotMatch(
+    "\u0085",
+    matches,
+    "NEL-only names must be rejected because Go strings.TrimSpace removes NEL",
+  );
+  assert.match("\u0085Call\u0085", matches, "nonblank names may be surrounded by NEL");
+});
 
 test("guest-name contract matches the server's trimmed name rules", () => {
   const matches = new RegExp(guestNamePattern, "u");

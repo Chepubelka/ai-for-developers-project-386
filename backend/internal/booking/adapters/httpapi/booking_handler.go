@@ -14,8 +14,8 @@ import (
 )
 
 type bookingService interface {
-	CreateBooking(context.Context, bookingdomain.CreateRequest) (bookingdomain.Booking, error)
-	ListUpcomingBookings(context.Context, time.Time) ([]bookingdomain.Booking, error)
+	CreateBooking(context.Context, bookingdomain.CreateRequest) (bookingdomain.Appointment, error)
+	ListUpcomingBookings(context.Context, time.Time) ([]bookingdomain.Appointment, error)
 }
 
 type createBookingRequest struct {
@@ -59,15 +59,8 @@ func listUpcomingBookings(service bookingService) http.HandlerFunc {
 		}
 
 		response := make([]bookingResponse, 0, len(bookings))
-		for _, booking := range bookings {
-			response = append(response, bookingResponse{
-				MeetingTypeID:   booking.MeetingTypeID,
-				MeetingTypeName: booking.MeetingTypeName,
-				StartsAt:        booking.StartsAt,
-				EndsAt:          booking.EndsAt,
-				Name:            booking.Name,
-				Email:           booking.Email,
-			})
+		for _, appointment := range bookings {
+			response = append(response, toBookingResponse(appointment))
 		}
 		httpresponse.WriteJSON(w, http.StatusOK, response)
 	}
@@ -122,13 +115,17 @@ func createBooking(service bookingService) http.HandlerFunc {
 			return
 		}
 
-		httpresponse.WriteJSON(w, http.StatusCreated, bookingResponse{
-			MeetingTypeID:   booking.MeetingTypeID,
-			MeetingTypeName: booking.MeetingTypeName,
-			StartsAt:        booking.StartsAt,
-			EndsAt:          booking.EndsAt,
-			Name:            booking.Name,
-			Email:           booking.Email,
-		})
+		httpresponse.WriteJSON(w, http.StatusCreated, toBookingResponse(booking))
+	}
+}
+
+func toBookingResponse(appointment bookingdomain.Appointment) bookingResponse {
+	return bookingResponse{
+		MeetingTypeID:   appointment.MeetingTypeID,
+		MeetingTypeName: appointment.MeetingTypeName,
+		StartsAt:        appointment.StartsAt,
+		EndsAt:          appointment.EndsAt,
+		Name:            appointment.Name,
+		Email:           appointment.Email,
 	}
 }

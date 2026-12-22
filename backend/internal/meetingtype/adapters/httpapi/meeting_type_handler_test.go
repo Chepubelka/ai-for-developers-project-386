@@ -87,7 +87,7 @@ func TestOwnerCanViewCreatedMeetingTypes(t *testing.T) {
 	}
 
 	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/admin/meeting-types", nil))
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/meeting-types", nil))
 
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", response.Code, http.StatusOK, response.Body)
@@ -162,6 +162,19 @@ func TestGuestMeetingTypeCatalogIsAnEmptyArrayBeforeTypesAreCreated(t *testing.T
 	}
 }
 
+func TestAdminMeetingTypeListRouteIsNotExposed(t *testing.T) {
+	t.Parallel()
+
+	handler := NewMeetingTypeHandler(application.NewService(memory.NewMeetingTypeRepository()))
+	response := httptest.NewRecorder()
+
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/admin/meeting-types", nil))
+
+	if response.Code != http.StatusMethodNotAllowed {
+		t.Errorf("status = %d, want %d; body = %s", response.Code, http.StatusMethodNotAllowed, response.Body)
+	}
+}
+
 func TestMeetingTypeFieldAndDurationLimitsAreInclusive(t *testing.T) {
 	t.Parallel()
 
@@ -210,7 +223,7 @@ func TestDuplicateMeetingTypeIDReturnsConflict(t *testing.T) {
 	}
 
 	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/admin/meeting-types", nil))
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/meeting-types", nil))
 	var meetingTypes []struct {
 		Name string `json:"name"`
 	}
@@ -248,6 +261,11 @@ func TestInvalidMeetingTypeReturnsFieldErrors(t *testing.T) {
 		{
 			name:      "name must not be blank",
 			body:      `{"id":"intro-call","name":"   ","description":"","durationMinutes":30}`,
+			wantField: "name",
+		},
+		{
+			name:      "name must not be blank when it contains only NEL whitespace",
+			body:      `{"id":"intro-call","name":"\u0085","description":"","durationMinutes":30}`,
 			wantField: "name",
 		},
 		{

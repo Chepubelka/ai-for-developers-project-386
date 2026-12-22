@@ -41,7 +41,7 @@ func NewService(
 	}
 }
 
-func (s *Service) CreateBooking(ctx context.Context, request bookingdomain.CreateRequest) (bookingdomain.Booking, error) {
+func (s *Service) CreateBooking(ctx context.Context, request bookingdomain.CreateRequest) (bookingdomain.Appointment, error) {
 	request.Name = strings.TrimSpace(request.Name)
 	request.Email = strings.TrimSpace(request.Email)
 	fields := map[string]string{}
@@ -59,20 +59,20 @@ func (s *Service) CreateBooking(ctx context.Context, request bookingdomain.Creat
 		fields["startsAt"] = "Выберите время встречи."
 	}
 	if len(fields) > 0 {
-		return bookingdomain.Booking{}, bookingdomain.ValidationError{Fields: fields}
+		return bookingdomain.Appointment{}, bookingdomain.ValidationError{Fields: fields}
 	}
 
 	meetingType, err := s.meetingTypes.Get(ctx, request.MeetingTypeID)
 	if err != nil {
-		return bookingdomain.Booking{}, err
+		return bookingdomain.Appointment{}, err
 	}
 	if meetingType.DurationMinutes <= 0 {
-		return bookingdomain.Booking{}, bookingdomain.ErrSlotUnavailable
+		return bookingdomain.Appointment{}, bookingdomain.ErrSlotUnavailable
 	}
 
 	availability, err := s.availability.GetAvailability(ctx, meetingType.ID)
 	if err != nil {
-		return bookingdomain.Booking{}, err
+		return bookingdomain.Appointment{}, err
 	}
 	var selectedSlot *availabilitydomain.Slot
 	for _, date := range availability.Dates {
@@ -85,32 +85,32 @@ func (s *Service) CreateBooking(ctx context.Context, request bookingdomain.Creat
 		}
 	}
 	if selectedSlot == nil {
-		return bookingdomain.Booking{}, bookingdomain.ErrSlotUnavailable
+		return bookingdomain.Appointment{}, bookingdomain.ErrSlotUnavailable
 	}
 
-	booking := bookingdomain.Booking{
+	appointment := bookingdomain.Appointment{
 		Interval:        selectedSlot.Interval,
 		MeetingTypeID:   meetingType.ID,
 		MeetingTypeName: meetingType.Name,
 		Name:            request.Name,
 		Email:           request.Email,
 	}
-	if err := s.bookings.CreateIfAvailable(ctx, booking); err != nil {
-		return bookingdomain.Booking{}, err
+	if err := s.bookings.CreateIfAvailable(ctx, appointment); err != nil {
+		return bookingdomain.Appointment{}, err
 	}
-	return booking, nil
+	return appointment, nil
 }
 
-func (s *Service) ListUpcomingBookings(ctx context.Context, now time.Time) ([]bookingdomain.Booking, error) {
+func (s *Service) ListUpcomingBookings(ctx context.Context, now time.Time) ([]bookingdomain.Appointment, error) {
 	bookings, err := s.bookings.ListBookings(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	upcoming := make([]bookingdomain.Booking, 0, len(bookings))
-	for _, booking := range bookings {
-		if booking.EndsAt.After(now) {
-			upcoming = append(upcoming, booking)
+	upcoming := make([]bookingdomain.Appointment, 0, len(bookings))
+	for _, appointment := range bookings {
+		if appointment.EndsAt.After(now) {
+			upcoming = append(upcoming, appointment)
 		}
 	}
 	sort.SliceStable(upcoming, func(left, right int) bool {

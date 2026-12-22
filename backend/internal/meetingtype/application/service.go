@@ -8,6 +8,13 @@ import (
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/ports"
 )
 
+type CreateMeetingTypeCommand struct {
+	ID              string
+	Name            string
+	Description     string
+	DurationMinutes int
+}
+
 type Service struct {
 	repository ports.MeetingTypeRepository
 }
@@ -16,12 +23,13 @@ func NewService(repository ports.MeetingTypeRepository) *Service {
 	return &Service{repository: repository}
 }
 
-func (s *Service) Create(
-	ctx context.Context,
-	id, name, description string,
-	durationMinutes int,
-) (domain.MeetingType, error) {
-	meetingType, err := domain.NewMeetingType(id, name, description, durationMinutes)
+func (s *Service) Create(ctx context.Context, command CreateMeetingTypeCommand) (domain.MeetingType, error) {
+	meetingType, err := domain.NewMeetingType(
+		command.ID,
+		command.Name,
+		command.Description,
+		command.DurationMinutes,
+	)
 	if err != nil {
 		return domain.MeetingType{}, err
 	}

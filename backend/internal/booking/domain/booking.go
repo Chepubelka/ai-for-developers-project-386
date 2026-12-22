@@ -13,7 +13,7 @@ var (
 	ErrInvalidBooking  = errors.New("booking is invalid")
 )
 
-type Booking struct {
+type Appointment struct {
 	calendar.Interval
 	MeetingTypeID   string
 	MeetingTypeName string

@@ -7,6 +7,6 @@ import (
 )
 
 type BookingRepository interface {
-	CreateIfAvailable(context.Context, bookingdomain.Booking) error
-	ListBookings(context.Context) ([]bookingdomain.Booking, error)
+	CreateIfAvailable(context.Context, bookingdomain.Appointment) error
+	ListBookings(context.Context) ([]bookingdomain.Appointment, error)
 }

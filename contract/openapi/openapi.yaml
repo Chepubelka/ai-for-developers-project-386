@@ -25,25 +25,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/BookingErrorResponse'
   /api/admin/meeting-types:
-    get:
-      operationId: listAdminMeetingTypes
-      summary: List meeting types for the calendar owner.
-      parameters: []
-      responses:
-        '200':
-          description: The request has succeeded.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/MeetingTypeResponse'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: createAdminMeetingType
       summary: Create a meeting type for the calendar owner.
@@ -310,7 +291,7 @@ components:
           pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
         name:
           type: string
-          pattern: ^\s*\S(?:[\s\S]{0,98}\S)?\s*$
+          pattern: ^\p{White_Space}*(?=[\s\S]{1,100}\p{White_Space}*$)[^\p{White_Space}](?:[\s\S]{0,98}[^\p{White_Space}])?\p{White_Space}*$
         description:
           type: string
           maxLength: 500

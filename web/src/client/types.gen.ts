@@ -103,31 +103,6 @@ export type ListAdminBookingsResponses = {
 
 export type ListAdminBookingsResponse = ListAdminBookingsResponses[keyof ListAdminBookingsResponses];
 
-export type ListAdminMeetingTypesData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/admin/meeting-types';
-};
-
-export type ListAdminMeetingTypesErrors = {
-    /**
-     * Server error
-     */
-    500: ErrorResponse;
-};
-
-export type ListAdminMeetingTypesError = ListAdminMeetingTypesErrors[keyof ListAdminMeetingTypesErrors];
-
-export type ListAdminMeetingTypesResponses = {
-    /**
-     * The request has succeeded.
-     */
-    200: Array<MeetingTypeResponse>;
-};
-
-export type ListAdminMeetingTypesResponse = ListAdminMeetingTypesResponses[keyof ListAdminMeetingTypesResponses];
-
 export type CreateAdminMeetingTypeData = {
     body: CreateMeetingTypeRequest;
     path?: never;

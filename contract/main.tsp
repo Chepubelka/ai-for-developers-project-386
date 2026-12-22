@@ -18,7 +18,7 @@ model CreateMeetingTypeRequest {
   @pattern("^[a-z0-9]+(?:-[a-z0-9]+)*$")
   id: string;
 
-  @pattern("^\\s*\\S(?:[\\s\\S]{0,98}\\S)?\\s*$")
+  @pattern("^\\p{White_Space}*(?=[\\s\\S]{1,100}\\p{White_Space}*$)[^\\p{White_Space}](?:[\\s\\S]{0,98}[^\\p{White_Space}])?\\p{White_Space}*$")
   name: string;
 
   @maxLength(500)
@@ -116,20 +116,6 @@ model BookingErrorResponse {
 @summary("Check that the API is ready.")
 @operationId("getHealth")
 op getHealth(): HealthResponse;
-
-@route("/api/admin/meeting-types")
-@get
-@summary("List meeting types for the calendar owner.")
-@operationId("listAdminMeetingTypes")
-op listAdminMeetingTypes():
-  | {
-      @statusCode statusCode: 200;
-      @body body: MeetingTypeResponse[];
-    }
-  | {
-      @statusCode statusCode: 500;
-      @body body: ErrorResponse;
-    };
 
 @route("/api/availability")
 @get

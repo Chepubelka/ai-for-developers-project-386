@@ -13,7 +13,7 @@ import (
 func TestListUpcomingBookingsIncludesInProgressAndSortsByStart(t *testing.T) {
 	now := time.Date(2026, time.December, 22, 12, 0, 0, 0, time.UTC)
 	store := bookingmemory.NewBookingRepository()
-	bookings := []bookingdomain.Booking{
+	bookings := []bookingdomain.Appointment{
 		{
 			Interval:        calendar.Interval{StartsAt: now.Add(-4 * time.Hour), EndsAt: now.Add(-3 * time.Hour)},
 			MeetingTypeName: "Завершённый",
@@ -46,7 +46,7 @@ func TestListUpcomingBookingsIncludesInProgressAndSortsByStart(t *testing.T) {
 	}
 
 	equalEndStore := bookingmemory.NewBookingRepository()
-	if err := equalEndStore.CreateIfAvailable(context.Background(), bookingdomain.Booking{
+	if err := equalEndStore.CreateIfAvailable(context.Background(), bookingdomain.Appointment{
 		Interval:        calendar.Interval{StartsAt: now.Add(-time.Hour), EndsAt: now},
 		MeetingTypeName: "Окончание сейчас",
 	}); err != nil {

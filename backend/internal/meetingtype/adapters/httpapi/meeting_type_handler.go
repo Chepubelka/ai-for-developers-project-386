@@ -9,12 +9,13 @@ import (
 	"net/http"
 
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/httpresponse"
+	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/application"
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/domain"
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/ports"
 )
 
 type meetingTypeCreator interface {
-	Create(context.Context, string, string, string, int) (domain.MeetingType, error)
+	Create(context.Context, application.CreateMeetingTypeCommand) (domain.MeetingType, error)
 	List(context.Context) ([]domain.MeetingType, error)
 }
 
@@ -40,7 +41,6 @@ type errorResponse struct {
 func NewMeetingTypeHandler(service meetingTypeCreator) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/admin/meeting-types", createMeetingType(service))
-	mux.HandleFunc("GET /api/admin/meeting-types", listMeetingTypes(service))
 	mux.HandleFunc("GET /api/meeting-types", listMeetingTypes(service))
 	return mux
 }
@@ -76,13 +76,12 @@ func createMeetingType(service meetingTypeCreator) http.HandlerFunc {
 			return
 		}
 
-		meetingType, err := service.Create(
-			r.Context(),
-			input.ID,
-			input.Name,
-			input.Description,
-			input.DurationMinutes,
-		)
+		meetingType, err := service.Create(r.Context(), application.CreateMeetingTypeCommand{
+			ID:              input.ID,
+			Name:            input.Name,
+			Description:     input.Description,
+			DurationMinutes: input.DurationMinutes,
+		})
 		if err != nil {
 			var validationError domain.ValidationError
 			if errors.As(err, &validationError) {
