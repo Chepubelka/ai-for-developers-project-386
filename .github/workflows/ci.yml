@@ -18,5 +18,7 @@ jobs:
           experimental: true
       - name: Install dependencies
         run: mise run install
+      - name: Install Playwright system dependencies
+        run: mise exec -- pnpm exec playwright install-deps chromium
       - name: Run project checks
         run: mise run check
