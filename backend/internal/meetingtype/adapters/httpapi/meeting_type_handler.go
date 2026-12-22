@@ -40,6 +40,7 @@ func NewMeetingTypeHandler(service meetingTypeCreator) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/admin/meeting-types", createMeetingType(service))
 	mux.HandleFunc("GET /api/admin/meeting-types", listMeetingTypes(service))
+	mux.HandleFunc("GET /api/meeting-types", listMeetingTypes(service))
 	return mux
 }
 

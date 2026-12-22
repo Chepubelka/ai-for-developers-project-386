@@ -107,6 +107,61 @@ func TestOwnerCanViewCreatedMeetingTypes(t *testing.T) {
 	}
 }
 
+func TestGuestCanViewMeetingTypeCatalog(t *testing.T) {
+	t.Parallel()
+
+	handler := NewMeetingTypeHandler(application.NewService(memory.NewMeetingTypeRepository()))
+	createRequest := httptest.NewRequest(http.MethodPost, "/api/admin/meeting-types", strings.NewReader(
+		`{"id":"intro-call","name":"Intro call","description":"A short introduction","durationMinutes":30}`,
+	))
+	createRequest.Header.Set("Content-Type", "application/json")
+	createResponse := httptest.NewRecorder()
+	handler.ServeHTTP(createResponse, createRequest)
+	if createResponse.Code != http.StatusCreated {
+		t.Fatalf("create status = %d, want %d", createResponse.Code, http.StatusCreated)
+	}
+
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/meeting-types", nil))
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body = %s", response.Code, http.StatusOK, response.Body)
+	}
+	var body []struct {
+		ID              string `json:"id"`
+		Name            string `json:"name"`
+		Description     string `json:"description"`
+		DurationMinutes int    `json:"durationMinutes"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
+		t.Fatalf("decode meeting types: %v", err)
+	}
+	if len(body) != 1 || body[0].ID != "intro-call" || body[0].Name != "Intro call" ||
+		body[0].Description != "A short introduction" || body[0].DurationMinutes != 30 {
+		t.Errorf("guest catalog = %+v, want the created meeting type", body)
+	}
+}
+
+func TestGuestMeetingTypeCatalogIsAnEmptyArrayBeforeTypesAreCreated(t *testing.T) {
+	t.Parallel()
+
+	handler := NewMeetingTypeHandler(application.NewService(memory.NewMeetingTypeRepository()))
+	response := httptest.NewRecorder()
+
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/meeting-types", nil))
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body = %s", response.Code, http.StatusOK, response.Body)
+	}
+	var body []json.RawMessage
+	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
+		t.Fatalf("decode meeting types: %v", err)
+	}
+	if body == nil || len(body) != 0 {
+		t.Errorf("guest catalog = %v, want an empty array", body)
+	}
+}
+
 func TestMeetingTypeFieldAndDurationLimitsAreInclusive(t *testing.T) {
 	t.Parallel()
 

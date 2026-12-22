@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAdminMeetingTypeData, CreateAdminMeetingTypeErrors, CreateAdminMeetingTypeResponses, GetHealthData, GetHealthResponses, ListAdminMeetingTypesData, ListAdminMeetingTypesErrors, ListAdminMeetingTypesResponses } from './types.gen';
+import type { CreateAdminMeetingTypeData, CreateAdminMeetingTypeErrors, CreateAdminMeetingTypeResponses, GetHealthData, GetHealthResponses, ListAdminMeetingTypesData, ListAdminMeetingTypesErrors, ListAdminMeetingTypesResponses, ListGuestMeetingTypesData, ListGuestMeetingTypesErrors, ListGuestMeetingTypesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -34,6 +34,11 @@ export const createAdminMeetingType = <ThrowOnError extends boolean = false>(opt
         ...options.headers
     }
 });
+
+/**
+ * List meeting types available to guests.
+ */
+export const listGuestMeetingTypes = <ThrowOnError extends boolean = false>(options?: Options<ListGuestMeetingTypesData, ThrowOnError>): RequestResult<ListGuestMeetingTypesResponses, ListGuestMeetingTypesErrors, ThrowOnError> => (options?.client ?? client).get<ListGuestMeetingTypesResponses, ListGuestMeetingTypesErrors, ThrowOnError>({ url: '/api/meeting-types', ...options });
 
 /**
  * Check that the API is ready.

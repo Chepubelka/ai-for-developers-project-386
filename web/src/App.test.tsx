@@ -2,10 +2,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
-import { createMeetingType, listMeetingTypes } from "./meeting-types-api";
+import { createMeetingType, listGuestMeetingTypes, listMeetingTypes } from "./meeting-types-api";
 
 vi.mock("./meeting-types-api", () => ({
   createMeetingType: vi.fn(),
+  listGuestMeetingTypes: vi.fn(),
   listMeetingTypes: vi.fn(),
 }));
 
@@ -28,7 +29,7 @@ describe("App", () => {
       }),
     ).toBeTruthy();
 
-    expect(screen.getByRole("link", { name: /Подробнее о записи/i }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: /Выбрать тип встречи/i }).getAttribute("href")).toBe(
       "/booking",
     );
     expect(screen.getByRole("status").textContent).toContain("Онлайн-запись пока недоступна");
@@ -39,18 +40,83 @@ describe("App", () => {
     expect(screen.queryByText("API доступен")).toBeNull();
   });
 
-  it("shows an informational placeholder on the booking route", () => {
+  it("explains when the guest catalog is empty", async () => {
+    vi.mocked(listGuestMeetingTypes).mockResolvedValue([]);
     window.history.replaceState({}, "", "/booking");
 
     render(<App />);
 
-    expect(screen.getByRole("heading", { name: "Запись на звонок" })).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toContain("Онлайн-запись пока недоступна");
-    expect(screen.getByText("Понедельник — пятница")).toBeTruthy();
-    expect(screen.getByText("09:00–17:00")).toBeTruthy();
-    expect(screen.getByText("Europe/Moscow")).toBeTruthy();
+    expect(await screen.findByText(/пока нет доступных типов встреч/i)).toBeTruthy();
     expect(screen.getByRole("link", { name: /На главную/i }).getAttribute("href")).toBe("/");
-    expect(screen.queryByRole("button", { name: /подтвердить запись/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /выбрать/i })).toBeNull();
+  });
+
+  it("announces while the guest catalog is loading", async () => {
+    let resolveCatalog: (
+      items: Awaited<ReturnType<typeof listGuestMeetingTypes>>,
+    ) => void = () => {};
+    vi.mocked(listGuestMeetingTypes).mockReturnValue(
+      new Promise((resolve) => {
+        resolveCatalog = resolve;
+      }),
+    );
+    window.history.replaceState({}, "", "/booking");
+
+    render(<App />);
+
+    expect(screen.getByRole("status").textContent).toContain("Загружаем типы встреч");
+    resolveCatalog([]);
+    expect(await screen.findByText(/пока нет доступных типов встреч/i)).toBeTruthy();
+  });
+
+  it("shows a clear error when the guest catalog cannot be loaded", async () => {
+    vi.mocked(listGuestMeetingTypes).mockRejectedValue(new Error("network unavailable"));
+    window.history.replaceState({}, "", "/booking");
+
+    render(<App />);
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Не удалось загрузить каталог типов встреч. Попробуйте обновить страницу.",
+    );
+  });
+
+  it("keeps the selected meeting type in the booking URL", async () => {
+    vi.mocked(listGuestMeetingTypes).mockResolvedValue([
+      {
+        id: "intro-call",
+        name: "Знакомство",
+        description: "Короткий вводный разговор",
+        durationMinutes: 30,
+      },
+    ]);
+    window.history.replaceState({}, "", "/booking?meetingTypeId=intro-call");
+
+    render(<App />);
+
+    expect(await screen.findByText(/тип встречи «знакомство» выбран/i)).toBeTruthy();
+  });
+
+  it("shows the guest catalog and links each meeting type to its availability", async () => {
+    vi.mocked(listGuestMeetingTypes).mockResolvedValue([
+      {
+        id: "intro-call",
+        name: "Знакомство",
+        description: "Короткий вводный разговор",
+        durationMinutes: 30,
+      },
+    ]);
+    window.history.replaceState({}, "", "/booking");
+
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Знакомство" })).toBeTruthy();
+    expect(screen.getByText("Короткий вводный разговор")).toBeTruthy();
+    expect(screen.getByText("30 мин")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /выбрать знакомство/i }).getAttribute("href")).toBe(
+      "/booking?meetingTypeId=intro-call",
+    );
+    expect(listGuestMeetingTypes).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: /выбрать время|подтвердить запись/i })).toBeNull();
   });
 
   it("lets the owner create and view a meeting type", async () => {

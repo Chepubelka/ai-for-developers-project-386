@@ -69,6 +69,20 @@ op listAdminMeetingTypes():
       @body body: ErrorResponse;
     };
 
+@route("/api/meeting-types")
+@get
+@summary("List meeting types available to guests.")
+@operationId("listGuestMeetingTypes")
+op listGuestMeetingTypes():
+  | {
+      @statusCode statusCode: 200;
+      @body body: MeetingTypeResponse[];
+    }
+  | {
+      @statusCode statusCode: 500;
+      @body body: ErrorResponse;
+    };
+
 @route("/api/admin/meeting-types")
 @post
 @summary("Create a meeting type for the calendar owner.")

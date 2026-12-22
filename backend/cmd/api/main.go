@@ -34,7 +34,9 @@ func run() error {
 	healthService := application.NewHealthService()
 	mux.Handle("GET /health", httpapi.NewHealthHandler(healthService))
 	meetingTypeService := meetingtypeapplication.NewService(memory.NewMeetingTypeRepository())
-	mux.Handle("/api/admin/meeting-types", meetingtypehttpapi.NewMeetingTypeHandler(meetingTypeService))
+	meetingTypeHandler := meetingtypehttpapi.NewMeetingTypeHandler(meetingTypeService)
+	mux.Handle("/api/admin/meeting-types", meetingTypeHandler)
+	mux.Handle("/api/meeting-types", meetingTypeHandler)
 
 	server := &http.Server{
 		Addr:              address,

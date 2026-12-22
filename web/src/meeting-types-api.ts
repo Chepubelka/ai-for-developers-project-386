@@ -1,4 +1,8 @@
-import { createAdminMeetingType, listAdminMeetingTypes } from "./client";
+import {
+  createAdminMeetingType,
+  listAdminMeetingTypes,
+  listGuestMeetingTypes as listGuestMeetingTypesRequest,
+} from "./client";
 import { createClient } from "./client/client";
 import type { CreateMeetingTypeRequest, ErrorResponse, MeetingTypeResponse } from "./client";
 
@@ -8,6 +12,14 @@ const meetingTypeClient = createClient({
 
 export async function listMeetingTypes(): Promise<MeetingTypeResponse[]> {
   const result = await listAdminMeetingTypes({ client: meetingTypeClient, throwOnError: true });
+  return result.data;
+}
+
+export async function listGuestMeetingTypes(): Promise<MeetingTypeResponse[]> {
+  const result = await listGuestMeetingTypesRequest({
+    client: meetingTypeClient,
+    throwOnError: true,
+  });
   return result.data;
 }
 

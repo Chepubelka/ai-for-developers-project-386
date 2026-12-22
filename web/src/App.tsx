@@ -9,7 +9,7 @@ import { ArrowLeft, ArrowUpRight, CalendarDays, Check, Clock3, Sparkles } from "
 
 import { buttonVariants } from "./components/ui/button";
 import type { CreateMeetingTypeRequest, ErrorResponse, MeetingTypeResponse } from "./client";
-import { createMeetingType, listMeetingTypes } from "./meeting-types-api";
+import { createMeetingType, listGuestMeetingTypes, listMeetingTypes } from "./meeting-types-api";
 
 const weekdays = ["ПН", "ВТ", "СР", "ЧТ", "ПТ"];
 
@@ -85,7 +85,7 @@ function HomePage() {
 
           <div className="mt-9 flex flex-wrap items-center gap-3">
             <a className={buttonVariants()} href="/booking">
-              Подробнее о записи
+              Выбрать тип встречи
               <ArrowUpRight aria-hidden="true" size={16} />
             </a>
             <p
@@ -422,45 +422,117 @@ function SchedulePreview() {
 }
 
 function BookingPage() {
+  const [meetingTypes, setMeetingTypes] = useState<MeetingTypeResponse[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    listGuestMeetingTypes()
+      .then((items) => {
+        if (active) {
+          setMeetingTypes(items);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setLoadError("Не удалось загрузить каталог типов встреч. Попробуйте обновить страницу.");
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const selectedMeetingTypeId = new URLSearchParams(window.location.search).get("meetingTypeId");
+  const selectedMeetingType = meetingTypes.find(
+    (meetingType) => meetingType.id === selectedMeetingTypeId,
+  );
+
   return (
     <SiteFrame>
-      <section className="flex flex-1 items-center py-16">
-        <div className="mx-auto w-full max-w-3xl">
-          <p className="mb-4 text-sm font-medium text-primary">Страница записи</p>
+      <section className="flex-1 py-12 sm:py-16">
+        <div className="mx-auto w-full max-w-4xl">
+          <p className="mb-3 text-sm font-medium text-primary">Для гостя</p>
           <h1 className="text-balance text-4xl font-semibold leading-tight tracking-[-0.04em] sm:text-5xl">
-            Запись на звонок
+            Выберите тип встречи
           </h1>
-
-          <div
-            className="mt-8 inline-flex items-center gap-2 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm font-medium text-foreground"
-            role="status"
-            aria-live="polite"
-          >
-            <Clock3 aria-hidden="true" className="text-primary" size={18} />
-            Онлайн-запись пока недоступна
-          </div>
-
-          <p className="mt-6 max-w-2xl text-lg leading-8 text-muted-foreground">
-            Когда запись станет доступна, здесь можно будет выбрать тип встречи и подходящее время.
-            Сейчас страница рассказывает о сервисе, но не создаёт реальные записи.
+          <p className="mt-4 max-w-2xl text-lg leading-8 text-muted-foreground">
+            Выберите подходящий формат звонка. В карточке указаны описание и длительность встречи.
           </p>
+          {selectedMeetingType ? (
+            <p
+              className="mt-6 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm font-medium"
+              role="status"
+              aria-live="polite"
+            >
+              Тип встречи «{selectedMeetingType.name}» выбран.
+            </p>
+          ) : null}
 
-          <div className="mt-8 grid gap-4 rounded-3xl border border-border bg-card p-6 sm:grid-cols-2 sm:p-8">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Доступное расписание</p>
-              <p className="mt-2 text-lg font-semibold">Понедельник — пятница</p>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Рабочие часы</p>
-              <p className="mt-2 text-lg font-semibold">09:00–17:00</p>
-              <p className="mt-1 text-sm text-muted-foreground">Europe/Moscow</p>
-            </div>
+          <section aria-labelledby="guest-meeting-types-heading" className="mt-10">
+            <h2 className="mb-4 text-xl font-semibold" id="guest-meeting-types-heading">
+              Доступные типы встреч
+            </h2>
+            {isLoading ? (
+              <p
+                className="rounded-2xl border border-border p-5 text-sm text-muted-foreground"
+                role="status"
+              >
+                Загружаем типы встреч…
+              </p>
+            ) : loadError ? (
+              <p
+                className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 text-sm text-destructive"
+                role="alert"
+              >
+                {loadError}
+              </p>
+            ) : meetingTypes.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">
+                Пока нет доступных типов встреч. Загляните позже.
+              </p>
+            ) : (
+              <ul className="grid gap-4 sm:grid-cols-2">
+                {meetingTypes.map((meetingType) => (
+                  <li
+                    className="flex flex-col rounded-2xl border border-border bg-card p-5 shadow-sm"
+                    key={meetingType.id}
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <h3 className="font-semibold">{meetingType.name}</h3>
+                      <span className="shrink-0 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+                        {meetingType.durationMinutes} мин
+                      </span>
+                    </div>
+                    <p className="mt-3 flex-1 text-sm leading-6 text-muted-foreground">
+                      {meetingType.description || "Дополнительное описание не указано."}
+                    </p>
+                    <a
+                      className={`${buttonVariants({ variant: "outline" })} mt-5 w-full sm:w-auto`}
+                      href={`/booking?meetingTypeId=${encodeURIComponent(meetingType.id)}`}
+                    >
+                      Выбрать {meetingType.name}
+                      <ArrowUpRight aria-hidden="true" size={16} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <div className="mt-8">
+            <a className={`${buttonVariants({ variant: "outline" })}`} href="/">
+              <ArrowLeft aria-hidden="true" size={16} />
+              На главную
+            </a>
           </div>
-
-          <a className={`${buttonVariants({ variant: "outline" })} mt-8`} href="/">
-            <ArrowLeft aria-hidden="true" size={16} />
-            На главную
-          </a>
         </div>
       </section>
     </SiteFrame>

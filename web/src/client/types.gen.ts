@@ -92,6 +92,31 @@ export type CreateAdminMeetingTypeResponses = {
 
 export type CreateAdminMeetingTypeResponse = CreateAdminMeetingTypeResponses[keyof CreateAdminMeetingTypeResponses];
 
+export type ListGuestMeetingTypesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/meeting-types';
+};
+
+export type ListGuestMeetingTypesErrors = {
+    /**
+     * Server error
+     */
+    500: ErrorResponse;
+};
+
+export type ListGuestMeetingTypesError = ListGuestMeetingTypesErrors[keyof ListGuestMeetingTypesErrors];
+
+export type ListGuestMeetingTypesResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Array<MeetingTypeResponse>;
+};
+
+export type ListGuestMeetingTypesResponse = ListGuestMeetingTypesResponses[keyof ListGuestMeetingTypesResponses];
+
 export type GetHealthData = {
     body?: never;
     path?: never;
