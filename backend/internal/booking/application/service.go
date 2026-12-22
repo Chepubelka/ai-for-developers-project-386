@@ -3,7 +3,9 @@ package application
 import (
 	"context"
 	"net/mail"
+	"sort"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -98,6 +100,24 @@ func (s *Service) CreateBooking(ctx context.Context, request bookingdomain.Creat
 		return bookingdomain.Booking{}, err
 	}
 	return booking, nil
+}
+
+func (s *Service) ListUpcomingBookings(ctx context.Context, now time.Time) ([]bookingdomain.Booking, error) {
+	bookings, err := s.bookings.ListBookings(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	upcoming := make([]bookingdomain.Booking, 0, len(bookings))
+	for _, booking := range bookings {
+		if booking.EndsAt.After(now) {
+			upcoming = append(upcoming, booking)
+		}
+	}
+	sort.SliceStable(upcoming, func(left, right int) bool {
+		return upcoming[left].StartsAt.Before(upcoming[right].StartsAt)
+	})
+	return upcoming, nil
 }
 
 func validName(name string) bool {

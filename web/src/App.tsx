@@ -18,7 +18,7 @@ import type {
   MeetingTypeResponse,
 } from "./client";
 import { getAvailability } from "./availability-api";
-import { createBooking } from "./bookings-api";
+import { createBooking, listUpcomingBookings } from "./bookings-api";
 import { createMeetingType, listGuestMeetingTypes, listMeetingTypes } from "./meeting-types-api";
 
 const weekdays = ["ПН", "ВТ", "СР", "ЧТ", "ПТ"];
@@ -132,9 +132,12 @@ function HomePage() {
 
 function AdminPage() {
   const [meetingTypes, setMeetingTypes] = useState<MeetingTypeResponse[]>([]);
+  const [upcomingBookings, setUpcomingBookings] = useState<BookingResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [areBookingsLoading, setAreBookingsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [bookingsLoadError, setBookingsLoadError] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [fieldErrors, setFieldErrors] = useState<ErrorResponse["fields"]>({});
   const [successMessage, setSuccessMessage] = useState("");
@@ -155,6 +158,32 @@ function AdminPage() {
       .finally(() => {
         if (active) {
           setIsLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    listUpcomingBookings()
+      .then((items) => {
+        if (active) {
+          setUpcomingBookings(items);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setBookingsLoadError(
+            "Не удалось загрузить предстоящие записи. Попробуйте обновить страницу.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setAreBookingsLoading(false);
         }
       });
 
@@ -208,6 +237,72 @@ function AdminPage() {
             Демо-режим: административная часть не защищена входом и подходит только для доверенной
             среды.
           </p>
+
+          <section aria-labelledby="upcoming-bookings-heading" className="mt-10">
+            <div className="mb-4 flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-semibold" id="upcoming-bookings-heading">
+                  Предстоящие записи
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Время указано для Europe/Moscow
+                </p>
+              </div>
+              <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
+                {upcomingBookings.length}
+              </span>
+            </div>
+            {areBookingsLoading ? (
+              <p
+                className="rounded-2xl border border-border p-5 text-sm text-muted-foreground"
+                role="status"
+              >
+                Загружаем предстоящие записи…
+              </p>
+            ) : bookingsLoadError ? (
+              <p
+                className="rounded-2xl border border-destructive/30 p-5 text-sm text-destructive"
+                role="alert"
+              >
+                {bookingsLoadError}
+              </p>
+            ) : upcomingBookings.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">
+                Пока нет предстоящих записей.
+              </p>
+            ) : (
+              <ul className="grid gap-3 md:grid-cols-2">
+                {upcomingBookings.map((booking) => (
+                  <li
+                    className="rounded-2xl border border-border bg-card p-5 shadow-sm"
+                    key={`${booking.meetingTypeId}-${booking.startsAt}-${booking.email}`}
+                  >
+                    <h3 className="font-semibold">{booking.meetingTypeName}</h3>
+                    <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                      <div>
+                        <dt className="text-muted-foreground">Гость</dt>
+                        <dd className="mt-1 font-medium">{booking.name}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">Email</dt>
+                        <dd className="mt-1 font-medium">{booking.email}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">Начало</dt>
+                        <dd className="mt-1 font-medium">
+                          {formatMoscowDateTime(booking.startsAt)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">Окончание</dt>
+                        <dd className="mt-1 font-medium">{formatMoscowDateTime(booking.endsAt)}</dd>
+                      </div>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
           <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
             <form
@@ -845,6 +940,17 @@ function formatAvailabilityDate(date: string) {
 
 function formatSlotTime(dateTime: string) {
   return new Intl.DateTimeFormat("ru-RU", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Moscow",
+  }).format(new Date(dateTime));
+}
+
+function formatMoscowDateTime(dateTime: string) {
+  return new Intl.DateTimeFormat("ru-RU", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
     timeZone: "Europe/Moscow",

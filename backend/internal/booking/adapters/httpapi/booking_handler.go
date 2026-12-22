@@ -12,8 +12,9 @@ import (
 	meetingtypeports "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/ports"
 )
 
-type bookingCreator interface {
+type bookingService interface {
 	CreateBooking(context.Context, bookingdomain.CreateRequest) (bookingdomain.Booking, error)
+	ListUpcomingBookings(context.Context, time.Time) ([]bookingdomain.Booking, error)
 }
 
 type createBookingRequest struct {
@@ -38,13 +39,40 @@ type errorResponse struct {
 	Fields  map[string]string `json:"fields,omitempty"`
 }
 
-func NewBookingHandler(service bookingCreator) http.Handler {
+func NewBookingHandler(service bookingService) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/bookings", createBooking(service))
+	mux.HandleFunc("GET /api/admin/bookings", listUpcomingBookings(service))
 	return mux
 }
 
-func createBooking(service bookingCreator) http.HandlerFunc {
+func listUpcomingBookings(service bookingService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		bookings, err := service.ListUpcomingBookings(r.Context(), time.Now())
+		if err != nil {
+			slog.Error("list upcoming bookings", "error", err)
+			writeJSON(w, http.StatusInternalServerError, errorResponse{
+				Message: "Не удалось загрузить предстоящие записи.",
+			})
+			return
+		}
+
+		response := make([]bookingResponse, 0, len(bookings))
+		for _, booking := range bookings {
+			response = append(response, bookingResponse{
+				MeetingTypeID:   booking.MeetingTypeID,
+				MeetingTypeName: booking.MeetingTypeName,
+				StartsAt:        booking.StartsAt,
+				EndsAt:          booking.EndsAt,
+				Name:            booking.Name,
+				Email:           booking.Email,
+			})
+		}
+		writeJSON(w, http.StatusOK, response)
+	}
+}
+
+func createBooking(service bookingService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var request createBookingRequest
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {

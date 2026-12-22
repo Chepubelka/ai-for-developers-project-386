@@ -57,3 +57,19 @@ func (r *BookingRepository) CreateIfAvailable(ctx context.Context, booking booki
 	r.bookings = append(r.bookings, booking)
 	return nil
 }
+
+func (r *BookingRepository) ListBookings(ctx context.Context) ([]bookingdomain.Booking, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	bookings := make([]bookingdomain.Booking, len(r.bookings))
+	copy(bookings, r.bookings)
+	return bookings, nil
+}

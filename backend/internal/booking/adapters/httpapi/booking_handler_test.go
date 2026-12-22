@@ -15,6 +15,7 @@ import (
 	availabilitydomain "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/domain"
 	bookingmemory "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/adapters/memory"
 	bookingapplication "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/application"
+	bookingdomain "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/domain"
 	meetingtypememory "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/adapters/memory"
 	meetingtypeapplication "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/application"
 )
@@ -49,6 +50,118 @@ func TestGuestCanCreateBookingAndReceiveConfirmation(t *testing.T) {
 	}
 	if confirmation.Name != "Иван Петров" || confirmation.Email != "ivan@example.com" {
 		t.Errorf("guest = %q <%s>, want Иван Петров <ivan@example.com>", confirmation.Name, confirmation.Email)
+	}
+}
+
+func TestOwnerCanListUpcomingBookings(t *testing.T) {
+	now := time.Now()
+	store := bookingmemory.NewBookingRepository()
+	bookings := []struct {
+		meetingTypeID   string
+		meetingTypeName string
+		startsAt        time.Time
+		endsAt          time.Time
+		name            string
+		email           string
+	}{
+		{
+			meetingTypeID:   "past-call",
+			meetingTypeName: "Завершённый звонок",
+			startsAt:        now.Add(-2 * time.Hour),
+			endsAt:          now.Add(-time.Hour),
+			name:            "Не показывать",
+			email:           "past@example.com",
+		},
+		{
+			meetingTypeID:   "intro-call",
+			meetingTypeName: "Звонок в процессе",
+			startsAt:        now.Add(-30 * time.Minute),
+			endsAt:          now.Add(15 * time.Minute),
+			name:            "Иван Петров",
+			email:           "ivan@example.com",
+		},
+		{
+			meetingTypeID:   "long-call",
+			meetingTypeName: "Будущий звонок",
+			startsAt:        now.Add(90 * time.Minute),
+			endsAt:          now.Add(120 * time.Minute),
+			name:            "Елена",
+			email:           "elena@example.com",
+		},
+		{
+			meetingTypeID:   "another-call",
+			meetingTypeName: "Более ранний будущий звонок",
+			startsAt:        now.Add(45 * time.Minute),
+			endsAt:          now.Add(75 * time.Minute),
+			name:            "Анна",
+			email:           "anna@example.com",
+		},
+	}
+	for _, booking := range bookings {
+		err := store.CreateIfAvailable(context.Background(), bookingdomain.Booking{
+			MeetingTypeID:   booking.meetingTypeID,
+			MeetingTypeName: booking.meetingTypeName,
+			StartsAt:        booking.startsAt,
+			EndsAt:          booking.endsAt,
+			Name:            booking.name,
+			Email:           booking.email,
+		})
+		if err != nil {
+			t.Fatalf("seed booking %q: %v", booking.meetingTypeName, err)
+		}
+	}
+
+	handler := NewBookingHandler(bookingapplication.NewService(nil, nil, store))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/admin/bookings", nil))
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body = %s", response.Code, http.StatusOK, response.Body)
+	}
+	var result []struct {
+		MeetingTypeID   string    `json:"meetingTypeId"`
+		MeetingTypeName string    `json:"meetingTypeName"`
+		StartsAt        time.Time `json:"startsAt"`
+		EndsAt          time.Time `json:"endsAt"`
+		Name            string    `json:"name"`
+		Email           string    `json:"email"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
+		t.Fatalf("decode bookings: %v", err)
+	}
+	if len(result) != 3 {
+		t.Fatalf("got %d bookings, want in-progress and two future bookings; result = %+v", len(result), result)
+	}
+	wantOrder := []string{"Звонок в процессе", "Более ранний будущий звонок", "Будущий звонок"}
+	wantMeetingTypes := []string{"intro-call", "another-call", "long-call"}
+	for index, want := range wantOrder {
+		if result[index].MeetingTypeName != want {
+			t.Errorf("booking %d type = %q, want %q", index, result[index].MeetingTypeName, want)
+		}
+		if result[index].MeetingTypeID != wantMeetingTypes[index] {
+			t.Errorf("booking %d meetingTypeId = %q, want %q", index, result[index].MeetingTypeID, wantMeetingTypes[index])
+		}
+	}
+	if result[0].Name != "Иван Петров" || result[0].Email != "ivan@example.com" {
+		t.Errorf("guest = %q <%s>, want Иван Петров <ivan@example.com>", result[0].Name, result[0].Email)
+	}
+	if !result[0].StartsAt.Equal(now.Add(-30*time.Minute)) || !result[0].EndsAt.Equal(now.Add(15*time.Minute)) {
+		t.Errorf("in-progress interval = %s–%s, want %s–%s", result[0].StartsAt, result[0].EndsAt, now.Add(-30*time.Minute), now.Add(15*time.Minute))
+	}
+}
+
+func TestOwnerBookingsListIsEmptyArrayWhenThereAreNoBookings(t *testing.T) {
+	store := bookingmemory.NewBookingRepository()
+	handler := NewBookingHandler(bookingapplication.NewService(nil, nil, store))
+	response := httptest.NewRecorder()
+
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/admin/bookings", nil))
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body = %s", response.Code, http.StatusOK, response.Body)
+	}
+	if strings.TrimSpace(response.Body.String()) != "[]" {
+		t.Errorf("body = %q, want []", response.Body.String())
 	}
 }
 

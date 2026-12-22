@@ -78,6 +78,31 @@ export type MeetingTypeResponse = {
     durationMinutes: number;
 };
 
+export type ListAdminBookingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/admin/bookings';
+};
+
+export type ListAdminBookingsErrors = {
+    /**
+     * Server error
+     */
+    500: BookingErrorResponse;
+};
+
+export type ListAdminBookingsError = ListAdminBookingsErrors[keyof ListAdminBookingsErrors];
+
+export type ListAdminBookingsResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Array<BookingResponse>;
+};
+
+export type ListAdminBookingsResponse = ListAdminBookingsResponses[keyof ListAdminBookingsResponses];
+
 export type ListAdminMeetingTypesData = {
     body?: never;
     path?: never;

@@ -53,7 +53,9 @@ func run() error {
 	mux.Handle("/api/meeting-types", meetingTypeHandler)
 	mux.Handle("/api/availability", availabilityhttpapi.NewAvailabilityHandler(availabilityService))
 	bookingService := bookingapplication.NewService(meetingTypeService, availabilityService, bookingRepository)
-	mux.Handle("/api/bookings", bookinghttpapi.NewBookingHandler(bookingService))
+	bookingHandler := bookinghttpapi.NewBookingHandler(bookingService)
+	mux.Handle("/api/bookings", bookingHandler)
+	mux.Handle("/api/admin/bookings", bookingHandler)
 
 	server := &http.Server{
 		Addr:              address,

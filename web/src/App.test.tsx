@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
 import { getAvailability } from "./availability-api";
-import { createBooking } from "./bookings-api";
+import { createBooking, listUpcomingBookings } from "./bookings-api";
 import { createMeetingType, listGuestMeetingTypes, listMeetingTypes } from "./meeting-types-api";
 
 vi.mock("./meeting-types-api", () => ({
@@ -18,6 +18,7 @@ vi.mock("./availability-api", () => ({
 
 vi.mock("./bookings-api", () => ({
   createBooking: vi.fn(),
+  listUpcomingBookings: vi.fn(),
 }));
 
 afterEach(() => {
@@ -28,6 +29,7 @@ afterEach(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getAvailability).mockResolvedValue({ timeZone: "Europe/Moscow", dates: [] });
+  vi.mocked(listUpcomingBookings).mockResolvedValue([]);
 });
 
 describe("App", () => {
@@ -342,6 +344,42 @@ describe("App", () => {
     });
     expect(await screen.findByText("Intro call")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain("Тип встречи создан");
+  });
+
+  it("shows upcoming bookings with guest details and Moscow-localized times", async () => {
+    vi.mocked(listMeetingTypes).mockResolvedValue([]);
+    vi.mocked(listUpcomingBookings).mockResolvedValue([
+      {
+        meetingTypeId: "intro-call",
+        meetingTypeName: "Знакомство",
+        startsAt: "2026-12-24T06:00:00Z",
+        endsAt: "2026-12-24T06:30:00Z",
+        name: "Иван Петров",
+        email: "ivan@example.com",
+      },
+    ]);
+    window.history.replaceState({}, "", "/admin");
+
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: /предстоящие записи/i })).toBeTruthy();
+    expect(screen.getByText("Знакомство")).toBeTruthy();
+    expect(screen.getByText("Иван Петров")).toBeTruthy();
+    expect(screen.getByText("ivan@example.com")).toBeTruthy();
+    expect(screen.getByText(/24 декабря 2026 г\. в 09:00/i)).toBeTruthy();
+    expect(screen.getByText(/24 декабря 2026 г\. в 09:30/i)).toBeTruthy();
+    expect(screen.getByText(/Europe\/Moscow/)).toBeTruthy();
+    expect(listUpcomingBookings).toHaveBeenCalledOnce();
+  });
+
+  it("explains when there are no upcoming bookings", async () => {
+    vi.mocked(listMeetingTypes).mockResolvedValue([]);
+    vi.mocked(listUpcomingBookings).mockResolvedValue([]);
+    window.history.replaceState({}, "", "/admin");
+
+    render(<App />);
+
+    expect(await screen.findByText(/пока нет предстоящих записей/i)).toBeTruthy();
   });
 
   it("shows field errors when the API rejects a duplicate identifier", async () => {

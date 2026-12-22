@@ -197,6 +197,20 @@ op createGuestBooking(@body body: CreateBookingRequest):
       @body body: BookingErrorResponse;
     };
 
+@route("/api/admin/bookings")
+@get
+@summary("List upcoming bookings for the calendar owner.")
+@operationId("listAdminBookings")
+op listAdminBookings():
+  | {
+      @statusCode statusCode: 200;
+      @body body: BookingResponse[];
+    }
+  | {
+      @statusCode statusCode: 500;
+      @body body: BookingErrorResponse;
+    };
+
 @route("/api/admin/meeting-types")
 @post
 @summary("Create a meeting type for the calendar owner.")

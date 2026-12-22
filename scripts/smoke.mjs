@@ -82,6 +82,9 @@ const listMeetingTypesOperation = openApiDocument.paths?.[meetingTypesPath]?.get
 const createMeetingTypeOperation = openApiDocument.paths?.[meetingTypesPath]?.post;
 assert.ok(listMeetingTypesOperation, "OpenAPI contract must define GET /api/admin/meeting-types");
 assert.ok(createMeetingTypeOperation, "OpenAPI contract must define POST /api/admin/meeting-types");
+const adminBookingsPath = "/api/admin/bookings";
+const listAdminBookingsOperation = openApiDocument.paths?.[adminBookingsPath]?.get;
+assert.ok(listAdminBookingsOperation, "OpenAPI contract must define GET /api/admin/bookings");
 const guestMeetingTypesPath = "/api/meeting-types";
 const listGuestMeetingTypesOperation = openApiDocument.paths?.[guestMeetingTypesPath]?.get;
 assert.ok(listGuestMeetingTypesOperation, "OpenAPI contract must define GET /api/meeting-types");
@@ -108,6 +111,11 @@ const listMeetingTypesSuccess = jsonResponseSchema(
   listMeetingTypesOperation,
   "200",
   "GET /api/admin/meeting-types",
+);
+const listAdminBookingsSuccess = jsonResponseSchema(
+  listAdminBookingsOperation,
+  "200",
+  "GET /api/admin/bookings",
 );
 const listGuestMeetingTypesSuccess = jsonResponseSchema(
   listGuestMeetingTypesOperation,
@@ -207,6 +215,15 @@ try {
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-type")?.split(";")[0], healthSuccess.contentType);
   assertMatchesSchema(await response.json(), healthSuccess.schema, openApiDocument);
+
+  const emptyOwnerBookingsResponse = await fetch(
+    `http://127.0.0.1:${address.port}${adminBookingsPath}`,
+    { signal: AbortSignal.timeout(1000) },
+  );
+  assert.equal(emptyOwnerBookingsResponse.status, 200);
+  const emptyOwnerBookings = await emptyOwnerBookingsResponse.json();
+  assertMatchesSchema(emptyOwnerBookings, listAdminBookingsSuccess.schema, openApiDocument);
+  assert.deepEqual(emptyOwnerBookings, []);
 
   const emptyGuestCatalogResponse = await fetch(
     `http://127.0.0.1:${address.port}${guestMeetingTypesPath}`,
@@ -313,13 +330,23 @@ try {
     });
   const bookingResponse = await createBooking();
   assert.equal(bookingResponse.status, 201);
-  assertMatchesSchema(await bookingResponse.json(), createBookingSuccess.schema, openApiDocument);
+  const createdBooking = await bookingResponse.json();
+  assertMatchesSchema(createdBooking, createBookingSuccess.schema, openApiDocument);
 
   const staleBookingResponse = await createBooking();
   assert.equal(staleBookingResponse.status, 409);
   const staleBooking = await staleBookingResponse.json();
   assertMatchesSchema(staleBooking, createBookingConflict.schema, openApiDocument);
   assert.equal(staleBooking.code, "slot_unavailable");
+
+  const ownerBookingsResponse = await fetch(
+    `http://127.0.0.1:${address.port}${adminBookingsPath}`,
+    { signal: AbortSignal.timeout(1000) },
+  );
+  assert.equal(ownerBookingsResponse.status, 200);
+  const ownerBookings = await ownerBookingsResponse.json();
+  assertMatchesSchema(ownerBookings, listAdminBookingsSuccess.schema, openApiDocument);
+  assert.deepEqual(ownerBookings, [createdBooking]);
 
   const duplicateResponse = await createMeetingType(meetingTypeInput);
   assert.equal(duplicateResponse.status, 409);
@@ -338,7 +365,7 @@ try {
   );
 
   console.log(
-    "API smoke test passed: availability, meeting-type, and booking operations conform to generated OpenAPI.",
+    "API smoke test passed: availability, meeting-type, booking, and owner-booking operations conform to generated OpenAPI.",
   );
 } catch (error) {
   if (serverOutput) {
