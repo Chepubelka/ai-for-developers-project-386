@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -34,6 +36,9 @@ func run() error {
 	if address == "" {
 		address = "127.0.0.1:8080"
 	}
+	if port := os.Getenv("PORT"); port != "" {
+		address = net.JoinHostPort("0.0.0.0", port)
+	}
 
 	mux := http.NewServeMux()
 	healthService := application.NewHealthService()
@@ -56,6 +61,18 @@ func run() error {
 	bookingHandler := bookinghttpapi.NewBookingHandler(bookingService)
 	mux.Handle("/api/bookings", bookingHandler)
 	mux.Handle("/api/admin/bookings", bookingHandler)
+	if webDir := os.Getenv("WEB_DIST_DIR"); webDir != "" {
+		mux.Handle("/api/", http.NotFoundHandler())
+		mux.Handle("/", http.FileServer(http.Dir(webDir)))
+
+		serveIndex := func(w http.ResponseWriter, r *http.Request) {
+			http.ServeFile(w, r, filepath.Join(webDir, "index.html"))
+		}
+		mux.HandleFunc("GET /admin", serveIndex)
+		mux.HandleFunc("GET /admin/{$}", serveIndex)
+		mux.HandleFunc("GET /booking", serveIndex)
+		mux.HandleFunc("GET /booking/{$}", serveIndex)
+	}
 
 	server := &http.Server{
 		Addr:              address,
