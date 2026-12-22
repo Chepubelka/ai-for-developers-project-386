@@ -15,6 +15,7 @@
 - TypeSpec is the API source of truth. Regenerate with `mise run generate`; do not hand-edit `contract/openapi/` or `web/src/client/`.
 - Leave `.github/workflows/hexlet-check.yml` unchanged; project CI belongs in `.github/workflows/ci.yml`.
 - Use Conventional Commits (`feat:`, `fix:`, `docs:`, etc.).
+- Every implementation commit must reference its GitHub issue in the subject, e.g. `feat: create meeting type (#10)`.
 
 ## Agent skills
 
