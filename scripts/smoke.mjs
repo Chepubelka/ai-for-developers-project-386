@@ -88,6 +88,9 @@ assert.ok(listGuestMeetingTypesOperation, "OpenAPI contract must define GET /api
 const availabilityPath = "/api/availability";
 const getAvailabilityOperation = openApiDocument.paths?.[availabilityPath]?.get;
 assert.ok(getAvailabilityOperation, "OpenAPI contract must define GET /api/availability");
+const bookingsPath = "/api/bookings";
+const createBookingOperation = openApiDocument.paths?.[bookingsPath]?.post;
+assert.ok(createBookingOperation, "OpenAPI contract must define POST /api/bookings");
 
 function jsonResponseSchema(operation, status, description) {
   const response = operation.responses?.[status];
@@ -140,6 +143,16 @@ const getAvailabilityNotFound = jsonResponseSchema(
   getAvailabilityOperation,
   "404",
   "GET /api/availability",
+);
+const createBookingSuccess = jsonResponseSchema(
+  createBookingOperation,
+  "201",
+  "POST /api/bookings",
+);
+const createBookingConflict = jsonResponseSchema(
+  createBookingOperation,
+  "409",
+  "POST /api/bookings",
 );
 
 await new Promise((resolveListen, rejectListen) => {
@@ -283,6 +296,31 @@ try {
     openApiDocument,
   );
 
+  const firstSlot = availability.dates.find((date) => date.slots.length > 0)?.slots[0];
+  assert.ok(firstSlot, "availability must contain at least one slot for the booking smoke test");
+  const bookingInput = {
+    meetingTypeId: meetingTypeInput.id,
+    startsAt: firstSlot.startsAt,
+    name: "Smoke Guest",
+    email: "smoke@example.com",
+  };
+  const createBooking = () =>
+    fetch(`http://127.0.0.1:${address.port}${bookingsPath}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(bookingInput),
+      signal: AbortSignal.timeout(1000),
+    });
+  const bookingResponse = await createBooking();
+  assert.equal(bookingResponse.status, 201);
+  assertMatchesSchema(await bookingResponse.json(), createBookingSuccess.schema, openApiDocument);
+
+  const staleBookingResponse = await createBooking();
+  assert.equal(staleBookingResponse.status, 409);
+  const staleBooking = await staleBookingResponse.json();
+  assertMatchesSchema(staleBooking, createBookingConflict.schema, openApiDocument);
+  assert.equal(staleBooking.code, "slot_unavailable");
+
   const duplicateResponse = await createMeetingType(meetingTypeInput);
   assert.equal(duplicateResponse.status, 409);
   assertMatchesSchema(
@@ -300,7 +338,7 @@ try {
   );
 
   console.log(
-    "API smoke test passed: availability and meeting-type operations conform to generated OpenAPI.",
+    "API smoke test passed: availability, meeting-type, and booking operations conform to generated OpenAPI.",
   );
 } catch (error) {
   if (serverOutput) {

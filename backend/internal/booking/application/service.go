@@ -1,0 +1,128 @@
+package application
+
+import (
+	"context"
+	"net/mail"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	availabilitydomain "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/domain"
+	bookingdomain "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/domain"
+	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/ports"
+	meetingtypedomain "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/domain"
+)
+
+type meetingTypeReader interface {
+	Get(context.Context, string) (meetingtypedomain.MeetingType, error)
+}
+
+type availabilityProvider interface {
+	GetAvailability(context.Context, string) (availabilitydomain.Availability, error)
+}
+
+type Service struct {
+	meetingTypes meetingTypeReader
+	availability availabilityProvider
+	bookings     ports.BookingRepository
+}
+
+func NewService(
+	meetingTypes meetingTypeReader,
+	availability availabilityProvider,
+	bookings ports.BookingRepository,
+) *Service {
+	return &Service{
+		meetingTypes: meetingTypes,
+		availability: availability,
+		bookings:     bookings,
+	}
+}
+
+func (s *Service) CreateBooking(ctx context.Context, request bookingdomain.CreateRequest) (bookingdomain.Booking, error) {
+	request.Name = strings.TrimSpace(request.Name)
+	request.Email = strings.TrimSpace(request.Email)
+	fields := map[string]string{}
+
+	if strings.TrimSpace(request.MeetingTypeID) == "" {
+		fields["meetingTypeId"] = "Выберите тип встречи."
+	}
+	if !validName(request.Name) {
+		fields["name"] = "Укажите имя буквами (до 30 символов)."
+	}
+	if !validEmail(request.Email) {
+		fields["email"] = "Укажите корректный email (до 50 символов)."
+	}
+	if request.StartsAt.IsZero() {
+		fields["startsAt"] = "Выберите время встречи."
+	}
+	if len(fields) > 0 {
+		return bookingdomain.Booking{}, bookingdomain.ValidationError{Fields: fields}
+	}
+
+	meetingType, err := s.meetingTypes.Get(ctx, request.MeetingTypeID)
+	if err != nil {
+		return bookingdomain.Booking{}, err
+	}
+	if meetingType.DurationMinutes <= 0 {
+		return bookingdomain.Booking{}, bookingdomain.ErrSlotUnavailable
+	}
+
+	availability, err := s.availability.GetAvailability(ctx, meetingType.ID)
+	if err != nil {
+		return bookingdomain.Booking{}, err
+	}
+	var selectedSlot *availabilitydomain.Slot
+	for _, date := range availability.Dates {
+		for _, slot := range date.Slots {
+			if slot.StartsAt.Equal(request.StartsAt) {
+				selected := slot
+				selectedSlot = &selected
+				break
+			}
+		}
+	}
+	if selectedSlot == nil {
+		return bookingdomain.Booking{}, bookingdomain.ErrSlotUnavailable
+	}
+
+	booking := bookingdomain.Booking{
+		MeetingTypeID:   meetingType.ID,
+		MeetingTypeName: meetingType.Name,
+		StartsAt:        selectedSlot.StartsAt,
+		EndsAt:          selectedSlot.EndsAt,
+		Name:            request.Name,
+		Email:           request.Email,
+	}
+	if err := s.bookings.CreateIfAvailable(ctx, booking); err != nil {
+		return bookingdomain.Booking{}, err
+	}
+	return booking, nil
+}
+
+func validName(name string) bool {
+	if name == "" || utf8.RuneCountInString(name) > 30 {
+		return false
+	}
+	previousWasSeparator := true
+	for _, char := range name {
+		if unicode.IsLetter(char) {
+			previousWasSeparator = false
+			continue
+		}
+		if (char == ' ' || char == '-' || char == '\'' || char == '’') && !previousWasSeparator {
+			previousWasSeparator = true
+			continue
+		}
+		return false
+	}
+	return !previousWasSeparator
+}
+
+func validEmail(email string) bool {
+	if email == "" || utf8.RuneCountInString(email) > 50 {
+		return false
+	}
+	address, err := mail.ParseAddress(email)
+	return err == nil && address.Address == email
+}

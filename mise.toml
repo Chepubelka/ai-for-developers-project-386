@@ -61,7 +61,7 @@ description = "Run frontend smoke tests"
 run = "pnpm --filter @call-booking/web test"
 
 [tasks."test:smoke"]
-description = "Start the API and verify health and owner meeting-type endpoints"
+description = "Start the API and verify guest availability, booking, and meeting-type endpoints"
 run = "node scripts/smoke.mjs"
 
 [tasks.test]

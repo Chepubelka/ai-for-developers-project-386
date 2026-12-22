@@ -11,8 +11,10 @@ import (
 	"time"
 
 	availabilityhttpapi "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/adapters/httpapi"
-	availabilitymemory "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/adapters/memory"
 	availabilityapplication "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/application"
+	bookinghttpapi "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/adapters/httpapi"
+	bookingmemory "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/adapters/memory"
+	bookingapplication "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/application"
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/health/adapters/httpapi"
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/health/application"
 	meetingtypehttpapi "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/adapters/httpapi"
@@ -38,9 +40,10 @@ func run() error {
 	mux.Handle("GET /health", httpapi.NewHealthHandler(healthService))
 	meetingTypeService := meetingtypeapplication.NewService(memory.NewMeetingTypeRepository())
 	meetingTypeHandler := meetingtypehttpapi.NewMeetingTypeHandler(meetingTypeService)
+	bookingRepository := bookingmemory.NewBookingRepository()
 	availabilityService, err := availabilityapplication.NewService(
 		meetingTypeService,
-		availabilitymemory.NewBookingReader(),
+		bookingRepository,
 		time.Now,
 	)
 	if err != nil {
@@ -49,6 +52,8 @@ func run() error {
 	mux.Handle("/api/admin/meeting-types", meetingTypeHandler)
 	mux.Handle("/api/meeting-types", meetingTypeHandler)
 	mux.Handle("/api/availability", availabilityhttpapi.NewAvailabilityHandler(availabilityService))
+	bookingService := bookingapplication.NewService(meetingTypeService, availabilityService, bookingRepository)
+	mux.Handle("/api/bookings", bookinghttpapi.NewBookingHandler(bookingService))
 
 	server := &http.Server{
 		Addr:              address,

@@ -19,6 +19,35 @@ export type AvailabilitySlot = {
     endsAt: string;
 };
 
+export type BookingErrorResponse = {
+    message: string;
+    code?: string;
+    fields?: BookingFieldErrors;
+};
+
+export type BookingFieldErrors = {
+    meetingTypeId?: string;
+    startsAt?: string;
+    name?: string;
+    email?: string;
+};
+
+export type BookingResponse = {
+    meetingTypeId: string;
+    meetingTypeName: string;
+    startsAt: string;
+    endsAt: string;
+    name: string;
+    email: string;
+};
+
+export type CreateBookingRequest = {
+    meetingTypeId: string;
+    startsAt: string;
+    name: string;
+    email: string;
+};
+
 export type CreateMeetingTypeRequest = {
     id: string;
     name: string;
@@ -141,6 +170,43 @@ export type GetAvailabilityResponses = {
 };
 
 export type GetAvailabilityResponse = GetAvailabilityResponses[keyof GetAvailabilityResponses];
+
+export type CreateGuestBookingData = {
+    body: CreateBookingRequest;
+    path?: never;
+    query?: never;
+    url: '/api/bookings';
+};
+
+export type CreateGuestBookingErrors = {
+    /**
+     * The server could not understand the request due to invalid syntax.
+     */
+    400: BookingErrorResponse;
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: BookingErrorResponse;
+    /**
+     * The request conflicts with the current state of the server.
+     */
+    409: BookingErrorResponse;
+    /**
+     * Server error
+     */
+    500: BookingErrorResponse;
+};
+
+export type CreateGuestBookingError = CreateGuestBookingErrors[keyof CreateGuestBookingErrors];
+
+export type CreateGuestBookingResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: BookingResponse;
+};
+
+export type CreateGuestBookingResponse = CreateGuestBookingResponses[keyof CreateGuestBookingResponses];
 
 export type ListGuestMeetingTypesData = {
     body?: never;

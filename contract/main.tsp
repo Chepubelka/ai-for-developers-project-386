@@ -69,6 +69,50 @@ model AvailabilityResponse {
   dates: AvailabilityDate[];
 }
 
+model CreateBookingRequest {
+  @minLength(1)
+  meetingTypeId: string;
+
+  @format("date-time")
+  startsAt: string;
+
+  @minLength(1)
+  @maxLength(30)
+  name: string;
+
+  @format("email")
+  @minLength(1)
+  @maxLength(50)
+  email: string;
+}
+
+model BookingResponse {
+  meetingTypeId: string;
+  meetingTypeName: string;
+
+  @format("date-time")
+  startsAt: string;
+
+  @format("date-time")
+  endsAt: string;
+
+  name: string;
+  email: string;
+}
+
+model BookingFieldErrors {
+  meetingTypeId?: string;
+  startsAt?: string;
+  name?: string;
+  email?: string;
+}
+
+model BookingErrorResponse {
+  message: string;
+  code?: string;
+  fields?: BookingFieldErrors;
+}
+
 @route("/health")
 @get
 @summary("Check that the API is ready.")
@@ -125,6 +169,32 @@ op listGuestMeetingTypes():
   | {
       @statusCode statusCode: 500;
       @body body: ErrorResponse;
+    };
+
+@route("/api/bookings")
+@post
+@summary("Create a booking as a guest.")
+@operationId("createGuestBooking")
+op createGuestBooking(@body body: CreateBookingRequest):
+  | {
+      @statusCode statusCode: 201;
+      @body body: BookingResponse;
+    }
+  | {
+      @statusCode statusCode: 400;
+      @body body: BookingErrorResponse;
+    }
+  | {
+      @statusCode statusCode: 404;
+      @body body: BookingErrorResponse;
+    }
+  | {
+      @statusCode statusCode: 409;
+      @body body: BookingErrorResponse;
+    }
+  | {
+      @statusCode statusCode: 500;
+      @body body: BookingErrorResponse;
     };
 
 @route("/api/admin/meeting-types")

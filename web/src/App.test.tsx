@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
 import { getAvailability } from "./availability-api";
+import { createBooking } from "./bookings-api";
 import { createMeetingType, listGuestMeetingTypes, listMeetingTypes } from "./meeting-types-api";
 
 vi.mock("./meeting-types-api", () => ({
@@ -13,6 +14,10 @@ vi.mock("./meeting-types-api", () => ({
 
 vi.mock("./availability-api", () => ({
   getAvailability: vi.fn(),
+}));
+
+vi.mock("./bookings-api", () => ({
+  createBooking: vi.fn(),
 }));
 
 afterEach(() => {
@@ -38,7 +43,7 @@ describe("App", () => {
     expect(screen.getByRole("link", { name: /Выбрать тип встречи/i }).getAttribute("href")).toBe(
       "/booking",
     );
-    expect(screen.getByRole("status").textContent).toContain("Онлайн-запись пока недоступна");
+    expect(screen.getByRole("status").textContent).toContain("Запись доступна в демо-режиме");
     expect(screen.getByText("Без долгой переписки")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Пример расписания" })).toBeTruthy();
     expect(screen.queryByText("Без аккаунта")).toBeNull();
@@ -130,10 +135,144 @@ describe("App", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: /доступные слоты/i })).toBeTruthy();
-    expect(screen.getByText("09:00 — 09:45")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "09:00 — 09:45" })).toBeTruthy();
     expect(screen.getByText(/Europe\/Moscow/)).toBeTruthy();
     expect(getAvailability).toHaveBeenCalledWith("intro-call");
-    expect(screen.queryByRole("button", { name: /подтвердить запись|забронировать/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /подтвердить запись/i })).toBeNull();
+  });
+
+  it("lets a guest book a slot and shows confirmation", async () => {
+    vi.mocked(listGuestMeetingTypes).mockResolvedValue([
+      {
+        id: "intro-call",
+        name: "Знакомство",
+        description: "Короткий вводный разговор",
+        durationMinutes: 30,
+      },
+    ]);
+    vi.mocked(getAvailability).mockResolvedValue({
+      timeZone: "Europe/Moscow",
+      dates: [
+        {
+          date: "2026-12-23",
+          slots: [{ startsAt: "2026-12-23T09:00:00+03:00", endsAt: "2026-12-23T09:30:00+03:00" }],
+        },
+      ],
+    });
+    vi.mocked(createBooking).mockResolvedValue({
+      meetingTypeId: "intro-call",
+      meetingTypeName: "Знакомство",
+      startsAt: "2026-12-23T09:00:00+03:00",
+      endsAt: "2026-12-23T09:30:00+03:00",
+      name: "Иван Петров",
+      email: "ivan@example.com",
+    });
+    window.history.replaceState({}, "", "/booking?meetingTypeId=intro-call");
+
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "09:00 — 09:30" }));
+    fireEvent.change(screen.getByLabelText("Имя"), { target: { value: "Иван Петров" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ivan@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Подтвердить запись" }));
+
+    await waitFor(() => {
+      expect(createBooking).toHaveBeenCalledWith({
+        meetingTypeId: "intro-call",
+        startsAt: "2026-12-23T09:00:00+03:00",
+        name: "Иван Петров",
+        email: "ivan@example.com",
+      });
+    });
+    expect(await screen.findByRole("heading", { name: /запись подтверждена/i })).toBeTruthy();
+    expect(screen.getAllByText("Знакомство").length).toBeGreaterThan(1);
+    expect(screen.getByText("Иван Петров")).toBeTruthy();
+    expect(screen.getByText("ivan@example.com")).toBeTruthy();
+    expect(screen.getByText(/потеряны.*перезапуска/i)).toBeTruthy();
+  });
+
+  it("refreshes slots after a stale-slot conflict and preserves guest details", async () => {
+    vi.mocked(listGuestMeetingTypes).mockResolvedValue([
+      {
+        id: "intro-call",
+        name: "Знакомство",
+        description: "Короткий вводный разговор",
+        durationMinutes: 30,
+      },
+    ]);
+    vi.mocked(getAvailability)
+      .mockResolvedValueOnce({
+        timeZone: "Europe/Moscow",
+        dates: [
+          {
+            date: "2026-12-23",
+            slots: [{ startsAt: "2026-12-23T09:00:00+03:00", endsAt: "2026-12-23T09:30:00+03:00" }],
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        timeZone: "Europe/Moscow",
+        dates: [
+          {
+            date: "2026-12-23",
+            slots: [{ startsAt: "2026-12-23T09:30:00+03:00", endsAt: "2026-12-23T10:00:00+03:00" }],
+          },
+        ],
+      });
+    vi.mocked(createBooking).mockRejectedValue({
+      code: "slot_unavailable",
+      message: "Это время уже занято. Обновите список слотов и выберите другое время.",
+    });
+    window.history.replaceState({}, "", "/booking?meetingTypeId=intro-call");
+
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "09:00 — 09:30" }));
+    fireEvent.change(screen.getByLabelText("Имя"), { target: { value: "Елена" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "elena@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Подтвердить запись" }));
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(/это время уже занято/i);
+    await waitFor(() => expect(getAvailability).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("button", { name: "09:30 — 10:00" })).toBeTruthy();
+    expect((screen.getByLabelText("Имя") as HTMLInputElement).value).toBe("Елена");
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("elena@example.com");
+    expect(screen.getByText(/потеряны.*перезапуска/i)).toBeTruthy();
+  });
+
+  it("shows field validation errors returned by the booking API", async () => {
+    vi.mocked(listGuestMeetingTypes).mockResolvedValue([
+      {
+        id: "intro-call",
+        name: "Знакомство",
+        description: "",
+        durationMinutes: 30,
+      },
+    ]);
+    vi.mocked(getAvailability).mockResolvedValue({
+      timeZone: "Europe/Moscow",
+      dates: [
+        {
+          date: "2026-12-23",
+          slots: [{ startsAt: "2026-12-23T09:00:00+03:00", endsAt: "2026-12-23T09:30:00+03:00" }],
+        },
+      ],
+    });
+    vi.mocked(createBooking).mockRejectedValue({
+      message: "Проверьте данные гостя.",
+      fields: { name: "Укажите имя буквами (до 30 символов)." },
+    });
+    window.history.replaceState({}, "", "/booking?meetingTypeId=intro-call");
+
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "09:00 — 09:30" }));
+    fireEvent.change(screen.getByLabelText("Имя"), { target: { value: "123" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "guest@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Подтвердить запись" }));
+
+    expect(await screen.findByText(/укажите имя буквами/i)).toBeTruthy();
+    expect(screen.getByLabelText("Имя").getAttribute("aria-invalid")).toBe("true");
   });
 
   it("shows the guest catalog and links each meeting type to its availability", async () => {

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAdminMeetingTypeData, CreateAdminMeetingTypeErrors, CreateAdminMeetingTypeResponses, GetAvailabilityData, GetAvailabilityErrors, GetAvailabilityResponses, GetHealthData, GetHealthResponses, ListAdminMeetingTypesData, ListAdminMeetingTypesErrors, ListAdminMeetingTypesResponses, ListGuestMeetingTypesData, ListGuestMeetingTypesErrors, ListGuestMeetingTypesResponses } from './types.gen';
+import type { CreateAdminMeetingTypeData, CreateAdminMeetingTypeErrors, CreateAdminMeetingTypeResponses, CreateGuestBookingData, CreateGuestBookingErrors, CreateGuestBookingResponses, GetAvailabilityData, GetAvailabilityErrors, GetAvailabilityResponses, GetHealthData, GetHealthResponses, ListAdminMeetingTypesData, ListAdminMeetingTypesErrors, ListAdminMeetingTypesResponses, ListGuestMeetingTypesData, ListGuestMeetingTypesErrors, ListGuestMeetingTypesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -39,6 +39,18 @@ export const createAdminMeetingType = <ThrowOnError extends boolean = false>(opt
  * List available meeting slots for a guest.
  */
 export const getAvailability = <ThrowOnError extends boolean = false>(options: Options<GetAvailabilityData, ThrowOnError>): RequestResult<GetAvailabilityResponses, GetAvailabilityErrors, ThrowOnError> => (options.client ?? client).get<GetAvailabilityResponses, GetAvailabilityErrors, ThrowOnError>({ url: '/api/availability', ...options });
+
+/**
+ * Create a booking as a guest.
+ */
+export const createGuestBooking = <ThrowOnError extends boolean = false>(options: Options<CreateGuestBookingData, ThrowOnError>): RequestResult<CreateGuestBookingResponses, CreateGuestBookingErrors, ThrowOnError> => (options.client ?? client).post<CreateGuestBookingResponses, CreateGuestBookingErrors, ThrowOnError>({
+    url: '/api/bookings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * List meeting types available to guests.

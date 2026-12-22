@@ -10,11 +10,15 @@ import { ArrowLeft, ArrowUpRight, CalendarDays, Check, Clock3, Sparkles } from "
 import { buttonVariants } from "./components/ui/button";
 import type {
   AvailabilityResponse,
+  AvailabilitySlot,
+  BookingErrorResponse,
+  BookingResponse,
   CreateMeetingTypeRequest,
   ErrorResponse,
   MeetingTypeResponse,
 } from "./client";
 import { getAvailability } from "./availability-api";
+import { createBooking } from "./bookings-api";
 import { createMeetingType, listGuestMeetingTypes, listMeetingTypes } from "./meeting-types-api";
 
 const weekdays = ["ПН", "ВТ", "СР", "ЧТ", "ПТ"];
@@ -63,7 +67,7 @@ function SiteFrame({ children }: PropsWithChildren) {
 
         <footer className="flex flex-col gap-2 border-t border-border py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <span>Запись на звонок — без лишних шагов.</span>
-          <span>Демо-интерфейс · онлайн-запись пока недоступна</span>
+          <span>Демо-режим · данные исчезнут после перезапуска процесса</span>
         </footer>
       </div>
     </main>
@@ -100,7 +104,7 @@ function HomePage() {
               aria-live="polite"
             >
               <Clock3 aria-hidden="true" size={16} />
-              Онлайн-запись пока недоступна
+              Запись доступна в демо-режиме
             </p>
           </div>
 
@@ -434,6 +438,14 @@ function BookingPage() {
   const [availability, setAvailability] = useState<AvailabilityResponse | null>(null);
   const [isAvailabilityLoading, setIsAvailabilityLoading] = useState(false);
   const [availabilityError, setAvailabilityError] = useState("");
+  const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlot | null>(null);
+  const [isBookingFormVisible, setIsBookingFormVisible] = useState(false);
+  const [guestName, setGuestName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
+  const [isBooking, setIsBooking] = useState(false);
+  const [bookingError, setBookingError] = useState("");
+  const [bookingFieldErrors, setBookingFieldErrors] = useState<BookingErrorResponse["fields"]>({});
+  const [confirmation, setConfirmation] = useState<BookingResponse | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -472,6 +484,9 @@ function BookingPage() {
     let active = true;
     setAvailability(null);
     setAvailabilityError("");
+    setSelectedSlot(null);
+    setIsBookingFormVisible(false);
+    setConfirmation(null);
     setIsAvailabilityLoading(true);
     getAvailability(selectedMeetingType.id)
       .then((result) => {
@@ -497,6 +512,49 @@ function BookingPage() {
     };
   }, [selectedMeetingType]);
 
+  async function handleBookingSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedMeetingType || !selectedSlot) {
+      return;
+    }
+
+    setIsBooking(true);
+    setBookingError("");
+    setBookingFieldErrors({});
+    try {
+      const result = await createBooking({
+        meetingTypeId: selectedMeetingType.id,
+        startsAt: selectedSlot.startsAt,
+        name: guestName.trim(),
+        email: guestEmail.trim(),
+      });
+      setConfirmation(result);
+      setSelectedSlot(null);
+      setIsBookingFormVisible(false);
+    } catch (error) {
+      const apiError = error as BookingErrorResponse;
+      setBookingError(
+        apiError.message ||
+          "Не удалось создать бронирование. Проверьте данные и попробуйте ещё раз.",
+      );
+      setBookingFieldErrors(apiError.fields ?? {});
+      if (apiError.code === "slot_unavailable") {
+        setSelectedSlot(null);
+        setIsAvailabilityLoading(true);
+        setAvailabilityError("");
+        try {
+          setAvailability(await getAvailability(selectedMeetingType.id));
+        } catch {
+          setAvailabilityError("Не удалось обновить слоты. Попробуйте обновить страницу.");
+        } finally {
+          setIsAvailabilityLoading(false);
+        }
+      }
+    } finally {
+      setIsBooking(false);
+    }
+  }
+
   return (
     <SiteFrame>
       <section className="flex-1 py-12 sm:py-16">
@@ -507,6 +565,10 @@ function BookingPage() {
           </h1>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-muted-foreground">
             Выберите подходящий формат звонка. В карточке указаны описание и длительность встречи.
+          </p>
+          <p className="mt-4 rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+            Демо-режим: бронирования хранятся в памяти процесса и будут потеряны после его
+            перезапуска.
           </p>
           {selectedMeetingType ? (
             <p
@@ -605,11 +667,24 @@ function BookingPage() {
                         {date.slots.length > 0 ? (
                           <ul className="flex flex-wrap gap-2">
                             {date.slots.map((slot) => (
-                              <li
-                                className="rounded-xl bg-primary/10 px-3 py-2 text-sm font-medium text-primary"
-                                key={slot.startsAt}
-                              >
-                                {formatSlotTime(slot.startsAt)} — {formatSlotTime(slot.endsAt)}
+                              <li className="rounded-xl" key={slot.startsAt}>
+                                <button
+                                  aria-pressed={selectedSlot?.startsAt === slot.startsAt}
+                                  className={`rounded-xl px-3 py-2 text-sm font-medium transition ${
+                                    selectedSlot?.startsAt === slot.startsAt
+                                      ? "bg-primary text-primary-foreground"
+                                      : "bg-primary/10 text-primary hover:bg-primary/20"
+                                  }`}
+                                  onClick={() => {
+                                    setSelectedSlot(slot);
+                                    setIsBookingFormVisible(true);
+                                    setBookingError("");
+                                    setBookingFieldErrors({});
+                                  }}
+                                  type="button"
+                                >
+                                  {formatSlotTime(slot.startsAt)} — {formatSlotTime(slot.endsAt)}
+                                </button>
                               </li>
                             ))}
                           </ul>
@@ -627,6 +702,123 @@ function BookingPage() {
                   </p>
                 )
               ) : null}
+            </section>
+          ) : null}
+
+          {isBookingFormVisible && !confirmation ? (
+            <form
+              className="mt-8 space-y-5 rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8"
+              onSubmit={handleBookingSubmit}
+            >
+              <div>
+                <h2 className="text-xl font-semibold">Данные для бронирования</h2>
+                {selectedSlot ? (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {formatAvailabilityDate(selectedSlot.startsAt.slice(0, 10))},{" "}
+                    {formatSlotTime(selectedSlot.startsAt)} — {formatSlotTime(selectedSlot.endsAt)}{" "}
+                    · Europe/Moscow
+                  </p>
+                ) : (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Выберите время из обновлённого списка слотов.
+                  </p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <label className="block text-sm font-medium" htmlFor="guest-name">
+                  Имя
+                </label>
+                <input
+                  aria-describedby={bookingFieldErrors?.name ? "guest-name-error" : undefined}
+                  aria-invalid={Boolean(bookingFieldErrors?.name)}
+                  autoComplete="name"
+                  className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm font-normal outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
+                  id="guest-name"
+                  maxLength={30}
+                  name="name"
+                  onChange={(event) => {
+                    setGuestName(event.target.value);
+                    setBookingFieldErrors((current) => ({ ...current, name: undefined }));
+                    setBookingError("");
+                  }}
+                  required
+                  type="text"
+                  value={guestName}
+                />
+                <FieldError error={bookingFieldErrors?.name} id="guest-name-error" />
+              </div>
+              <div className="space-y-2">
+                <label className="block text-sm font-medium" htmlFor="guest-email">
+                  Email
+                </label>
+                <input
+                  aria-describedby={bookingFieldErrors?.email ? "guest-email-error" : undefined}
+                  aria-invalid={Boolean(bookingFieldErrors?.email)}
+                  autoComplete="email"
+                  className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm font-normal outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
+                  id="guest-email"
+                  maxLength={50}
+                  name="email"
+                  onChange={(event) => {
+                    setGuestEmail(event.target.value);
+                    setBookingFieldErrors((current) => ({ ...current, email: undefined }));
+                    setBookingError("");
+                  }}
+                  required
+                  type="email"
+                  value={guestEmail}
+                />
+                <FieldError error={bookingFieldErrors?.email} id="guest-email-error" />
+              </div>
+              {bookingError ? (
+                <p
+                  className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                  role="alert"
+                >
+                  {bookingError}
+                </p>
+              ) : null}
+              <button
+                className={`${buttonVariants()} w-full`}
+                disabled={isBooking || !selectedSlot}
+                type="submit"
+              >
+                {isBooking ? "Бронируем…" : "Подтвердить запись"}
+              </button>
+            </form>
+          ) : null}
+
+          {confirmation ? (
+            <section
+              aria-labelledby="booking-confirmation-heading"
+              className="mt-8 rounded-3xl border border-primary/20 bg-primary/5 p-6 sm:p-8"
+              role="status"
+            >
+              <h2 className="text-xl font-semibold" id="booking-confirmation-heading">
+                Запись подтверждена
+              </h2>
+              <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-muted-foreground">Тип встречи</dt>
+                  <dd className="mt-1 font-medium">{confirmation.meetingTypeName}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Время</dt>
+                  <dd className="mt-1 font-medium">
+                    {formatAvailabilityDate(confirmation.startsAt.slice(0, 10))},{" "}
+                    {formatSlotTime(confirmation.startsAt)} — {formatSlotTime(confirmation.endsAt)}{" "}
+                    · Europe/Moscow
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Гость</dt>
+                  <dd className="mt-1 font-medium">{confirmation.name}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Email</dt>
+                  <dd className="mt-1 font-medium">{confirmation.email}</dd>
+                </div>
+              </dl>
             </section>
           ) : null}
 
