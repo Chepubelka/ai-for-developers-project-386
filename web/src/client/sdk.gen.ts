@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetHealthData, GetHealthResponses } from './types.gen';
+import type { CreateAdminMeetingTypeData, CreateAdminMeetingTypeErrors, CreateAdminMeetingTypeResponses, GetHealthData, GetHealthResponses, ListAdminMeetingTypesData, ListAdminMeetingTypesErrors, ListAdminMeetingTypesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -17,6 +17,23 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * List meeting types for the calendar owner.
+ */
+export const listAdminMeetingTypes = <ThrowOnError extends boolean = false>(options?: Options<ListAdminMeetingTypesData, ThrowOnError>): RequestResult<ListAdminMeetingTypesResponses, ListAdminMeetingTypesErrors, ThrowOnError> => (options?.client ?? client).get<ListAdminMeetingTypesResponses, ListAdminMeetingTypesErrors, ThrowOnError>({ url: '/api/admin/meeting-types', ...options });
+
+/**
+ * Create a meeting type for the calendar owner.
+ */
+export const createAdminMeetingType = <ThrowOnError extends boolean = false>(options: Options<CreateAdminMeetingTypeData, ThrowOnError>): RequestResult<CreateAdminMeetingTypeResponses, CreateAdminMeetingTypeErrors, ThrowOnError> => (options.client ?? client).post<CreateAdminMeetingTypeResponses, CreateAdminMeetingTypeErrors, ThrowOnError>({
+    url: '/api/admin/meeting-types',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Check that the API is ready.

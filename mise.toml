@@ -14,7 +14,6 @@ pitchfork = "2.25.0"
 [env]
 API_ADDR = "127.0.0.1:8080"
 API_URL = "http://127.0.0.1:8080"
-VITE_API_BASE_URL = "/api"
 
 [hooks]
 postinstall = { task = "install" }
@@ -62,7 +61,7 @@ description = "Run frontend smoke tests"
 run = "pnpm --filter @call-booking/web test"
 
 [tasks."test:smoke"]
-description = "Start the API and verify its health response"
+description = "Start the API and verify health and owner meeting-type endpoints"
 run = "node scripts/smoke.mjs"
 
 [tasks.test]

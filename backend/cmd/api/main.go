@@ -12,6 +12,9 @@ import (
 
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/health/adapters/httpapi"
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/health/application"
+	meetingtypehttpapi "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/adapters/httpapi"
+	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/adapters/memory"
+	meetingtypeapplication "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/application"
 )
 
 func main() {
@@ -30,6 +33,8 @@ func run() error {
 	mux := http.NewServeMux()
 	healthService := application.NewHealthService()
 	mux.Handle("GET /health", httpapi.NewHealthHandler(healthService))
+	meetingTypeService := meetingtypeapplication.NewService(memory.NewMeetingTypeRepository())
+	mux.Handle("/api/admin/meeting-types", meetingtypehttpapi.NewMeetingTypeHandler(meetingTypeService))
 
 	server := &http.Server{
 		Addr:              address,

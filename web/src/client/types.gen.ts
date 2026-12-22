@@ -4,9 +4,93 @@ export type ClientOptions = {
     baseUrl: 'http://127.0.0.1:8080' | (string & {});
 };
 
+export type CreateMeetingTypeRequest = {
+    id: string;
+    name: string;
+    description?: string;
+    durationMinutes: number;
+};
+
+export type ErrorResponse = {
+    message: string;
+    fields?: MeetingTypeFieldErrors;
+};
+
 export type HealthResponse = {
     status: 'ok';
 };
+
+export type MeetingTypeFieldErrors = {
+    id?: string;
+    name?: string;
+    description?: string;
+    durationMinutes?: string;
+};
+
+export type MeetingTypeResponse = {
+    id: string;
+    name: string;
+    description: string;
+    durationMinutes: number;
+};
+
+export type ListAdminMeetingTypesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/admin/meeting-types';
+};
+
+export type ListAdminMeetingTypesErrors = {
+    /**
+     * Server error
+     */
+    500: ErrorResponse;
+};
+
+export type ListAdminMeetingTypesError = ListAdminMeetingTypesErrors[keyof ListAdminMeetingTypesErrors];
+
+export type ListAdminMeetingTypesResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Array<MeetingTypeResponse>;
+};
+
+export type ListAdminMeetingTypesResponse = ListAdminMeetingTypesResponses[keyof ListAdminMeetingTypesResponses];
+
+export type CreateAdminMeetingTypeData = {
+    body: CreateMeetingTypeRequest;
+    path?: never;
+    query?: never;
+    url: '/api/admin/meeting-types';
+};
+
+export type CreateAdminMeetingTypeErrors = {
+    /**
+     * The server could not understand the request due to invalid syntax.
+     */
+    400: ErrorResponse;
+    /**
+     * The request conflicts with the current state of the server.
+     */
+    409: ErrorResponse;
+    /**
+     * Server error
+     */
+    500: ErrorResponse;
+};
+
+export type CreateAdminMeetingTypeError = CreateAdminMeetingTypeErrors[keyof CreateAdminMeetingTypeErrors];
+
+export type CreateAdminMeetingTypeResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: MeetingTypeResponse;
+};
+
+export type CreateAdminMeetingTypeResponse = CreateAdminMeetingTypeResponses[keyof CreateAdminMeetingTypeResponses];
 
 export type GetHealthData = {
     body?: never;

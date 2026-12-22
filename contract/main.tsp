@@ -12,8 +12,81 @@ model HealthResponse {
   status: "ok";
 }
 
+model CreateMeetingTypeRequest {
+  @minLength(1)
+  @maxLength(64)
+  @pattern("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+  id: string;
+
+  @minLength(1)
+  @maxLength(100)
+  name: string;
+
+  @maxLength(500)
+  description?: string;
+
+  @minValue(15)
+  @maxValue(480)
+  durationMinutes: int32;
+}
+
+model MeetingTypeResponse {
+  id: string;
+  name: string;
+  description: string;
+  durationMinutes: int32;
+}
+
+model MeetingTypeFieldErrors {
+  id?: string;
+  name?: string;
+  description?: string;
+  durationMinutes?: string;
+}
+
+model ErrorResponse {
+  message: string;
+  fields?: MeetingTypeFieldErrors;
+}
+
 @route("/health")
 @get
 @summary("Check that the API is ready.")
 @operationId("getHealth")
 op getHealth(): HealthResponse;
+
+@route("/api/admin/meeting-types")
+@get
+@summary("List meeting types for the calendar owner.")
+@operationId("listAdminMeetingTypes")
+op listAdminMeetingTypes():
+  | {
+      @statusCode statusCode: 200;
+      @body body: MeetingTypeResponse[];
+    }
+  | {
+      @statusCode statusCode: 500;
+      @body body: ErrorResponse;
+    };
+
+@route("/api/admin/meeting-types")
+@post
+@summary("Create a meeting type for the calendar owner.")
+@operationId("createAdminMeetingType")
+op createAdminMeetingType(@body body: CreateMeetingTypeRequest):
+  | {
+      @statusCode statusCode: 201;
+      @body body: MeetingTypeResponse;
+    }
+  | {
+      @statusCode statusCode: 400;
+      @body body: ErrorResponse;
+    }
+  | {
+      @statusCode statusCode: 409;
+      @body body: ErrorResponse;
+    }
+  | {
+      @statusCode statusCode: 500;
+      @body body: ErrorResponse;
+    };

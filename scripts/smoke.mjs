@@ -77,16 +77,44 @@ const openApiDocument = parse(
 );
 const healthOperation = openApiDocument.paths?.["/health"]?.get;
 assert.ok(healthOperation, "OpenAPI contract must define GET /health");
-const [successStatus, successResponse] =
-  Object.entries(healthOperation.responses).find(
-    ([status]) => Number(status) >= 200 && Number(status) < 300,
-  ) ?? [];
-assert.ok(successStatus && successResponse, "GET /health must define a success response");
-const [jsonContentType, jsonContent] =
-  Object.entries(successResponse.content ?? {}).find(
-    ([contentType]) => contentType === "application/json" || contentType.endsWith("+json"),
-  ) ?? [];
-assert.ok(jsonContentType && jsonContent, "GET /health must return JSON");
+const meetingTypesPath = "/api/admin/meeting-types";
+const listMeetingTypesOperation = openApiDocument.paths?.[meetingTypesPath]?.get;
+const createMeetingTypeOperation = openApiDocument.paths?.[meetingTypesPath]?.post;
+assert.ok(listMeetingTypesOperation, "OpenAPI contract must define GET /api/admin/meeting-types");
+assert.ok(createMeetingTypeOperation, "OpenAPI contract must define POST /api/admin/meeting-types");
+
+function jsonResponseSchema(operation, status, description) {
+  const response = operation.responses?.[status];
+  assert.ok(response, `${description} must define a ${status} response`);
+  const [contentType, content] =
+    Object.entries(response.content ?? {}).find(
+      ([type]) => type === "application/json" || type.endsWith("+json"),
+    ) ?? [];
+  assert.ok(contentType && content, `${description} must return JSON for ${status}`);
+  return { contentType, schema: content.schema };
+}
+
+const healthSuccess = jsonResponseSchema(healthOperation, "200", "GET /health");
+const listMeetingTypesSuccess = jsonResponseSchema(
+  listMeetingTypesOperation,
+  "200",
+  "GET /api/admin/meeting-types",
+);
+const createMeetingTypeSuccess = jsonResponseSchema(
+  createMeetingTypeOperation,
+  "201",
+  "POST /api/admin/meeting-types",
+);
+const createMeetingTypeValidationError = jsonResponseSchema(
+  createMeetingTypeOperation,
+  "400",
+  "POST /api/admin/meeting-types",
+);
+const createMeetingTypeConflict = jsonResponseSchema(
+  createMeetingTypeOperation,
+  "409",
+  "POST /api/admin/meeting-types",
+);
 
 await new Promise((resolveListen, rejectListen) => {
   probeServer.once("error", rejectListen);
@@ -137,11 +165,66 @@ try {
   }
 
   assert.ok(response, "API did not start in time");
-  assert.equal(response.status, Number(successStatus));
-  assert.equal(response.headers.get("content-type")?.split(";")[0], jsonContentType);
-  assertMatchesSchema(await response.json(), jsonContent.schema, openApiDocument);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type")?.split(";")[0], healthSuccess.contentType);
+  assertMatchesSchema(await response.json(), healthSuccess.schema, openApiDocument);
 
-  console.log("API smoke test passed: GET /health conforms to generated OpenAPI.");
+  const createMeetingType = async (input) =>
+    fetch(`http://127.0.0.1:${address.port}${meetingTypesPath}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(1000),
+    });
+  const meetingTypeInput = {
+    id: "smoke-call",
+    name: "Smoke call",
+    description: "Created by the API smoke test",
+    durationMinutes: 30,
+  };
+  const createdResponse = await createMeetingType(meetingTypeInput);
+  assert.equal(createdResponse.status, 201);
+  assert.equal(
+    createdResponse.headers.get("content-type")?.split(";")[0],
+    createMeetingTypeSuccess.contentType,
+  );
+  assertMatchesSchema(
+    await createdResponse.json(),
+    createMeetingTypeSuccess.schema,
+    openApiDocument,
+  );
+
+  const listResponse = await fetch(`http://127.0.0.1:${address.port}${meetingTypesPath}`, {
+    signal: AbortSignal.timeout(1000),
+  });
+  assert.equal(listResponse.status, 200);
+  assert.equal(
+    listResponse.headers.get("content-type")?.split(";")[0],
+    listMeetingTypesSuccess.contentType,
+  );
+  const listedMeetingTypes = await listResponse.json();
+  assertMatchesSchema(listedMeetingTypes, listMeetingTypesSuccess.schema, openApiDocument);
+  assert.deepEqual(listedMeetingTypes, [meetingTypeInput]);
+
+  const duplicateResponse = await createMeetingType(meetingTypeInput);
+  assert.equal(duplicateResponse.status, 409);
+  assertMatchesSchema(
+    await duplicateResponse.json(),
+    createMeetingTypeConflict.schema,
+    openApiDocument,
+  );
+
+  const invalidResponse = await createMeetingType({ ...meetingTypeInput, id: "Bad ID" });
+  assert.equal(invalidResponse.status, 400);
+  assertMatchesSchema(
+    await invalidResponse.json(),
+    createMeetingTypeValidationError.schema,
+    openApiDocument,
+  );
+
+  console.log(
+    "API smoke test passed: owner meeting-type creation and listing conform to generated OpenAPI.",
+  );
 } catch (error) {
   if (serverOutput) {
     process.stderr.write(serverOutput);
