@@ -1,0 +1,131 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"time"
+
+	bookingdomain "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/domain"
+	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/httpresponse"
+	meetingtypeports "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/ports"
+)
+
+type bookingService interface {
+	CreateBooking(context.Context, bookingdomain.CreateRequest) (bookingdomain.Appointment, error)
+	ListUpcomingBookings(context.Context, time.Time) ([]bookingdomain.Appointment, error)
+}
+
+type createBookingRequest struct {
+	MeetingTypeID string `json:"meetingTypeId"`
+	StartsAt      string `json:"startsAt"`
+	Name          string `json:"name"`
+	Email         string `json:"email"`
+}
+
+type bookingResponse struct {
+	MeetingTypeID   string    `json:"meetingTypeId"`
+	MeetingTypeName string    `json:"meetingTypeName"`
+	StartsAt        time.Time `json:"startsAt"`
+	EndsAt          time.Time `json:"endsAt"`
+	Name            string    `json:"name"`
+	Email           string    `json:"email"`
+}
+
+type errorResponse struct {
+	Code    string            `json:"code,omitempty"`
+	Message string            `json:"message"`
+	Fields  map[string]string `json:"fields,omitempty"`
+}
+
+func NewBookingHandler(service bookingService) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/bookings", createBooking(service))
+	mux.HandleFunc("GET /api/admin/bookings", listUpcomingBookings(service))
+	return mux
+}
+
+func listUpcomingBookings(service bookingService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		bookings, err := service.ListUpcomingBookings(r.Context(), time.Now())
+		if err != nil {
+			slog.Error("list upcoming bookings", "error", err)
+			httpresponse.WriteJSON(w, http.StatusInternalServerError, errorResponse{
+				Message: "Не удалось загрузить предстоящие записи.",
+			})
+			return
+		}
+
+		response := make([]bookingResponse, 0, len(bookings))
+		for _, appointment := range bookings {
+			response = append(response, toBookingResponse(appointment))
+		}
+		httpresponse.WriteJSON(w, http.StatusOK, response)
+	}
+}
+
+func createBooking(service bookingService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var request createBookingRequest
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			httpresponse.WriteJSON(w, http.StatusBadRequest, errorResponse{
+				Message: "Проверьте данные бронирования.",
+			})
+			return
+		}
+
+		startsAt, err := time.Parse(time.RFC3339, request.StartsAt)
+		if err != nil {
+			httpresponse.WriteJSON(w, http.StatusBadRequest, errorResponse{
+				Message: "Укажите время встречи в формате RFC 3339.",
+				Fields:  map[string]string{"startsAt": "Укажите корректные дату и время."},
+			})
+			return
+		}
+
+		booking, err := service.CreateBooking(r.Context(), bookingdomain.CreateRequest{
+			MeetingTypeID: request.MeetingTypeID,
+			StartsAt:      startsAt,
+			Name:          request.Name,
+			Email:         request.Email,
+		})
+		if err != nil {
+			var validationError bookingdomain.ValidationError
+			switch {
+			case errors.As(err, &validationError):
+				httpresponse.WriteJSON(w, http.StatusBadRequest, errorResponse{
+					Message: "Проверьте данные гостя и выбранное время.",
+					Fields:  validationError.Fields,
+				})
+			case errors.Is(err, meetingtypeports.ErrMeetingTypeNotFound):
+				httpresponse.WriteJSON(w, http.StatusNotFound, errorResponse{Message: "Тип встречи не найден."})
+			case errors.Is(err, bookingdomain.ErrSlotUnavailable):
+				httpresponse.WriteJSON(w, http.StatusConflict, errorResponse{
+					Code:    "slot_unavailable",
+					Message: "Это время уже занято. Обновите список слотов и выберите другое время.",
+				})
+			default:
+				slog.Error("create booking", "error", err)
+				httpresponse.WriteJSON(w, http.StatusInternalServerError, errorResponse{
+					Message: "Не удалось создать бронирование. Попробуйте ещё раз.",
+				})
+			}
+			return
+		}
+
+		httpresponse.WriteJSON(w, http.StatusCreated, toBookingResponse(booking))
+	}
+}
+
+func toBookingResponse(appointment bookingdomain.Appointment) bookingResponse {
+	return bookingResponse{
+		MeetingTypeID:   appointment.MeetingTypeID,
+		MeetingTypeName: appointment.MeetingTypeName,
+		StartsAt:        appointment.StartsAt,
+		EndsAt:          appointment.EndsAt,
+		Name:            appointment.Name,
+		Email:           appointment.Email,
+	}
+}
