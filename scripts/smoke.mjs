@@ -106,6 +106,34 @@ function assertTrimmedNameConstraints(schema, maxLength, description) {
   );
 }
 
+function assertGuestNameConstraints(schema, description) {
+  const nameSchema = resolveSchema(schema, openApiDocument);
+  assert.equal(nameSchema.type, "string", `${description} must be a string`);
+  assert.equal(
+    nameSchema.maxLength,
+    undefined,
+    `${description} must limit the trimmed value, not the raw input`,
+  );
+  assert.ok(nameSchema.pattern, `${description} must define its allowed characters`);
+
+  const pattern = new RegExp(nameSchema.pattern, "u");
+  for (const name of ["Иван Петров", "Jean-Luc", "O'Connor", ` \tЁ${"я".repeat(29)}\u0085`]) {
+    assert.ok(pattern.test(name), `${description} must allow ${JSON.stringify(name)}`);
+  }
+  for (const name of [
+    "",
+    " \t ",
+    "Гость 123",
+    "Иван  Петров",
+    "Иван--Петров",
+    "Иван_Петров",
+    "\uFEFFИван\uFEFF",
+    "А".repeat(31),
+  ]) {
+    assert.ok(!pattern.test(name), `${description} must reject ${JSON.stringify(name)}`);
+  }
+}
+
 const openApiDocument = parse(
   await readFile(resolve(projectRoot, "contract/openapi/openapi.yaml"), "utf8"),
 );
@@ -142,9 +170,8 @@ assertTrimmedNameConstraints(
   100,
   "Meeting-type name",
 );
-assertTrimmedNameConstraints(
+assertGuestNameConstraints(
   resolveSchema(createBookingRequestSchema, openApiDocument).properties?.name,
-  30,
   "Booking name",
 );
 

@@ -5,10 +5,14 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	availabilityapplication "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/application"
+	bookinghttpapi "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/adapters/httpapi"
+	bookingmemory "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/adapters/memory"
+	bookingapplication "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/application"
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/calendar"
 	meetingtypememory "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/adapters/memory"
 	meetingtypeapplication "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/application"
@@ -104,6 +108,60 @@ func TestGuestCanBrowseAvailabilityAcrossTheNextFourteenCalendarDates(t *testing
 	}
 	if body.Dates[4].Date != "2026-12-27" || len(body.Dates[4].Slots) != 0 {
 		t.Errorf("Sunday availability = %+v, want no slots", body.Dates[4])
+	}
+}
+
+func TestGuestAvailabilityOmitsOverlappingStartAfterAnotherTypeIsBooked(t *testing.T) {
+	meetingTypes := meetingtypeapplication.NewService(meetingtypememory.NewMeetingTypeRepository())
+	if _, err := meetingTypes.Create(context.Background(), "intro-call", "Intro call", "", 30); err != nil {
+		t.Fatalf("create short meeting type: %v", err)
+	}
+	if _, err := meetingTypes.Create(context.Background(), "long-call", "Long call", "", 60); err != nil {
+		t.Fatalf("create long meeting type: %v", err)
+	}
+
+	store := bookingmemory.NewBookingRepository()
+	availability, err := availabilityapplication.NewService(
+		meetingTypes,
+		store,
+		func() time.Time { return time.Date(2026, time.December, 22, 12, 0, 0, 0, time.UTC) },
+	)
+	if err != nil {
+		t.Fatalf("create availability service: %v", err)
+	}
+	bookings := bookinghttpapi.NewBookingHandler(bookingapplication.NewService(meetingTypes, availability, store))
+	booking := httptest.NewRecorder()
+	bookings.ServeHTTP(booking, httptest.NewRequest(
+		http.MethodPost,
+		"/api/bookings",
+		strings.NewReader(`{"meetingTypeId":"long-call","startsAt":"2026-12-23T10:00:00+03:00","name":"Гость","email":"guest@example.com"}`),
+	))
+	if booking.Code != http.StatusCreated {
+		t.Fatalf("booking status = %d, want %d; body = %s", booking.Code, http.StatusCreated, booking.Body)
+	}
+
+	handler := NewAvailabilityHandler(availability)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/availability?meetingTypeId=intro-call", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("availability status = %d, want %d; body = %s", response.Code, http.StatusOK, response.Body)
+	}
+
+	var body struct {
+		Dates []struct {
+			Date  string `json:"date"`
+			Slots []struct {
+				StartsAt time.Time `json:"startsAt"`
+			} `json:"slots"`
+		} `json:"dates"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
+		t.Fatalf("decode availability: %v", err)
+	}
+	for _, slot := range body.Dates[0].Slots {
+		if slot.StartsAt.Format("15:04") == "10:30" {
+			t.Errorf("availability still offers 10:30 after the 10:00–11:00 booking")
+		}
 	}
 }
 

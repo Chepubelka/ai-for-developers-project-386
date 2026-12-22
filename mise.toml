@@ -41,7 +41,7 @@ run = "pnpm --filter @call-booking/web lint"
 
 [tasks."lint:scripts"]
 description = "Lint and format-check test scripts and browser E2E configuration"
-run = "pnpm --filter @call-booking/web exec oxlint {{config_root}}/scripts/smoke.mjs {{config_root}}/playwright.config.mjs {{config_root}}/e2e/booking.spec.mjs && pnpm --filter @call-booking/web exec oxfmt --check {{config_root}}/scripts/smoke.mjs {{config_root}}/playwright.config.mjs {{config_root}}/e2e/booking.spec.mjs"
+run = "pnpm --filter @call-booking/web exec oxlint {{config_root}}/scripts/smoke.mjs {{config_root}}/scripts/contract.test.mjs {{config_root}}/playwright.config.mjs {{config_root}}/e2e/booking.spec.mjs && pnpm --filter @call-booking/web exec oxfmt --check {{config_root}}/scripts/smoke.mjs {{config_root}}/scripts/contract.test.mjs {{config_root}}/playwright.config.mjs {{config_root}}/e2e/booking.spec.mjs"
 
 [tasks.lint]
 description = "Run backend and frontend linters"
@@ -64,6 +64,10 @@ run = "pnpm --filter @call-booking/web test"
 description = "Start the API and verify guest availability, booking, and meeting-type endpoints"
 run = "node scripts/smoke.mjs"
 
+[tasks."test:contract"]
+description = "Verify generated OpenAPI constraints for guest names"
+run = "node --test scripts/contract.test.mjs"
+
 [tasks."install:browser"]
 description = "Install the Chromium browser used by the live browser E2E test"
 run = "pnpm exec playwright install chromium"
@@ -74,8 +78,8 @@ depends = ["install:browser"]
 run = "pnpm exec playwright test"
 
 [tasks.test]
-description = "Run backend, frontend, API smoke, and live browser E2E tests"
-depends = ["test:backend", "test:web", "test:smoke", "test:e2e"]
+description = "Run backend, frontend, API contract, smoke, and live browser E2E tests"
+depends = ["test:backend", "test:web", "test:contract", "test:smoke", "test:e2e"]
 
 [tasks."build:backend"]
 description = "Build the Go backend"

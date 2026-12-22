@@ -176,6 +176,10 @@ func TestBookingRejectsInvalidGuestDetails(t *testing.T) {
 		{name: "whitespace-only name", guestName: " \t ", guestEmail: "guest@example.com", wantField: "name"},
 		{name: "name exceeds thirty characters", guestName: strings.Repeat("А", 31), guestEmail: "guest@example.com", wantField: "name"},
 		{name: "name contains nonletters", guestName: "Гость 123", guestEmail: "guest@example.com", wantField: "name"},
+		{name: "name contains repeated spaces", guestName: "Иван  Петров", guestEmail: "guest@example.com", wantField: "name"},
+		{name: "name contains repeated hyphens", guestName: "Jean--Luc", guestEmail: "guest@example.com", wantField: "name"},
+		{name: "name contains an underscore", guestName: "Гость_Иван", guestEmail: "guest@example.com", wantField: "name"},
+		{name: "name contains untrimmed BOM", guestName: "\uFEFFИван\uFEFF", guestEmail: "guest@example.com", wantField: "name"},
 		{name: "missing email", guestName: "Гость", guestEmail: "", wantField: "email"},
 		{name: "invalid email", guestName: "Гость", guestEmail: "not-an-email", wantField: "email"},
 		{name: "email exceeds fifty characters", guestName: "Гость", guestEmail: "a" + strings.Repeat("b", 40) + "@example.com", wantField: "email"},
@@ -213,6 +217,39 @@ func TestBookingRejectsInvalidGuestDetails(t *testing.T) {
 	}
 }
 
+func TestBookingAcceptsGuestNamesWithAllowedSeparators(t *testing.T) {
+	tests := []struct {
+		name      string
+		guestName string
+	}{
+		{name: "space", guestName: "Иван Петров"},
+		{name: "hyphen", guestName: "Jean-Luc"},
+		{name: "apostrophe", guestName: "O'Connor"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			handler := newBookingHandler(t)
+			body, err := json.Marshal(map[string]string{
+				"meetingTypeId": "intro-call",
+				"startsAt":      "2026-12-23T09:00:00+03:00",
+				"name":          test.guestName,
+				"email":         "guest@example.com",
+			})
+			if err != nil {
+				t.Fatalf("encode request: %v", err)
+			}
+			response := httptest.NewRecorder()
+
+			handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/bookings", strings.NewReader(string(body))))
+
+			if response.Code != http.StatusCreated {
+				t.Errorf("status = %d, want %d; body = %s", response.Code, http.StatusCreated, response.Body)
+			}
+		})
+	}
+}
+
 func TestBookingAcceptsGuestFieldsAtMaximumLengths(t *testing.T) {
 	handler := newBookingHandler(t)
 	name := "Ё" + strings.Repeat("я", 29)
@@ -220,7 +257,7 @@ func TestBookingAcceptsGuestFieldsAtMaximumLengths(t *testing.T) {
 	body, err := json.Marshal(map[string]string{
 		"meetingTypeId": "intro-call",
 		"startsAt":      "2026-12-23T09:00:00+03:00",
-		"name":          " " + name + " ",
+		"name":          "\u0085" + name + "\u0085",
 		"email":         email,
 	})
 	if err != nil {
@@ -314,6 +351,34 @@ func TestOverlappingBookingAcrossMeetingTypesIsRejected(t *testing.T) {
 	overlap := postBooking(t, handler, "long-call", "2026-12-23T09:00:00+03:00")
 	if overlap.Code != http.StatusConflict {
 		t.Errorf("overlapping booking status = %d, want %d; body = %s", overlap.Code, http.StatusConflict, overlap.Body)
+	}
+}
+
+func TestPartialOverlapAcrossMeetingTypesReturnsConflictAndAllowsAdjacentBooking(t *testing.T) {
+	handler := newBookingHandler(t)
+
+	first := postBooking(t, handler, "long-call", "2026-12-23T10:00:00+03:00")
+	if first.Code != http.StatusCreated {
+		t.Fatalf("first booking status = %d, want %d; body = %s", first.Code, http.StatusCreated, first.Body)
+	}
+
+	overlap := postBooking(t, handler, "intro-call", "2026-12-23T10:30:00+03:00")
+	if overlap.Code != http.StatusConflict {
+		t.Fatalf("overlapping booking status = %d, want %d; body = %s", overlap.Code, http.StatusConflict, overlap.Body)
+	}
+	var conflict struct {
+		Code string `json:"code"`
+	}
+	if err := json.NewDecoder(overlap.Body).Decode(&conflict); err != nil {
+		t.Fatalf("decode conflict: %v", err)
+	}
+	if conflict.Code != "slot_unavailable" {
+		t.Errorf("conflict code = %q, want slot_unavailable", conflict.Code)
+	}
+
+	adjacent := postBooking(t, handler, "intro-call", "2026-12-23T11:00:00+03:00")
+	if adjacent.Code != http.StatusCreated {
+		t.Errorf("adjacent booking status = %d, want %d; body = %s", adjacent.Code, http.StatusCreated, adjacent.Body)
 	}
 }
 

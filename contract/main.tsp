@@ -75,7 +75,7 @@ model CreateBookingRequest {
   @format("date-time")
   startsAt: string;
 
-  @pattern("^\\s*\\S(?:[\\s\\S]{0,28}\\S)?\\s*$")
+  @pattern("^\\p{White_Space}*(?=[\\s\\S]{1,30}\\p{White_Space}*$)\\p{L}(?:\\p{L}|[ '’-]\\p{L})*\\p{White_Space}*$")
   name: string;
 
   @format("email")

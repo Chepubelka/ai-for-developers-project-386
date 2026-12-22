@@ -137,7 +137,7 @@ describe("App", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: /доступные слоты/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "09:00 — 09:45" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "09:00 — 09:45" })).toBeTruthy();
     expect(screen.getByText(/Europe\/Moscow/)).toBeTruthy();
     expect(getAvailability).toHaveBeenCalledWith("intro-call");
     expect(screen.queryByRole("button", { name: /подтвердить запись/i })).toBeNull();
