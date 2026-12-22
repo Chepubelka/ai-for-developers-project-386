@@ -32,7 +32,7 @@ export default function SiteFrame({ children }: PropsWithChildren) {
         {children}
 
         <footer className="flex flex-col gap-2 border-t border-border py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <span>Запись на звонок — без лишних шагов.</span>
+          <span>Бронирование звонка — без лишних шагов.</span>
           <span>Демо-режим · данные исчезнут после перезапуска процесса</span>
         </footer>
       </div>

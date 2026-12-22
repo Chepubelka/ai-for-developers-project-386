@@ -4,11 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { getAvailability } from "./availability-api";
 import { createBooking, listUpcomingBookings } from "./bookings-api";
-import { createMeetingType, listGuestMeetingTypes, listMeetingTypes } from "./meeting-types-api";
+import { createMeetingType, listMeetingTypes } from "./meeting-types-api";
 
 vi.mock("./meeting-types-api", () => ({
   createMeetingType: vi.fn(),
-  listGuestMeetingTypes: vi.fn(),
   listMeetingTypes: vi.fn(),
 }));
 
@@ -45,7 +44,11 @@ describe("App", () => {
     expect(screen.getByRole("link", { name: /Выбрать тип встречи/i }).getAttribute("href")).toBe(
       "/booking",
     );
-    expect(screen.getByRole("status").textContent).toContain("Запись доступна в демо-режиме");
+    expect(
+      screen.getByText(/Сервис бронирования звонков поможет выбрать тип встречи/i),
+    ).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("Бронирование доступно в демо-режиме");
+    expect(screen.getByText("Бронирование звонка — без лишних шагов.")).toBeTruthy();
     expect(screen.getByText("Без долгой переписки")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Пример расписания" })).toBeTruthy();
     expect(screen.queryByText("Без аккаунта")).toBeNull();
@@ -54,7 +57,7 @@ describe("App", () => {
   });
 
   it("explains when the guest catalog is empty", async () => {
-    vi.mocked(listGuestMeetingTypes).mockResolvedValue([]);
+    vi.mocked(listMeetingTypes).mockResolvedValue([]);
     window.history.replaceState({}, "", "/booking");
 
     render(<App />);
@@ -65,10 +68,8 @@ describe("App", () => {
   });
 
   it("announces while the guest catalog is loading", async () => {
-    let resolveCatalog: (
-      items: Awaited<ReturnType<typeof listGuestMeetingTypes>>,
-    ) => void = () => {};
-    vi.mocked(listGuestMeetingTypes).mockReturnValue(
+    let resolveCatalog: (items: Awaited<ReturnType<typeof listMeetingTypes>>) => void = () => {};
+    vi.mocked(listMeetingTypes).mockReturnValue(
       new Promise((resolve) => {
         resolveCatalog = resolve;
       }),
@@ -83,7 +84,7 @@ describe("App", () => {
   });
 
   it("shows a clear error when the guest catalog cannot be loaded", async () => {
-    vi.mocked(listGuestMeetingTypes).mockRejectedValue(new Error("network unavailable"));
+    vi.mocked(listMeetingTypes).mockRejectedValue(new Error("network unavailable"));
     window.history.replaceState({}, "", "/booking");
 
     render(<App />);
@@ -94,7 +95,7 @@ describe("App", () => {
   });
 
   it("keeps the selected meeting type in the booking URL", async () => {
-    vi.mocked(listGuestMeetingTypes).mockResolvedValue([
+    vi.mocked(listMeetingTypes).mockResolvedValue([
       {
         id: "intro-call",
         name: "Знакомство",
@@ -110,7 +111,7 @@ describe("App", () => {
   });
 
   it("shows Moscow availability slots for the selected meeting type", async () => {
-    vi.mocked(listGuestMeetingTypes).mockResolvedValue([
+    vi.mocked(listMeetingTypes).mockResolvedValue([
       {
         id: "intro-call",
         name: "Знакомство",
@@ -144,7 +145,7 @@ describe("App", () => {
   });
 
   it("lets a guest book a slot and shows confirmation", async () => {
-    vi.mocked(listGuestMeetingTypes).mockResolvedValue([
+    vi.mocked(listMeetingTypes).mockResolvedValue([
       {
         id: "intro-call",
         name: "Знакомство",
@@ -193,8 +194,58 @@ describe("App", () => {
     expect(screen.getByText(/потеряны.*перезапуска/i)).toBeTruthy();
   });
 
+  it("allows surrounding whitespace around a 30-character guest name", async () => {
+    const guestName = `Ё${"я".repeat(29)}`;
+    vi.mocked(listMeetingTypes).mockResolvedValue([
+      {
+        id: "intro-call",
+        name: "Знакомство",
+        description: "",
+        durationMinutes: 30,
+      },
+    ]);
+    vi.mocked(getAvailability).mockResolvedValue({
+      timeZone: "Europe/Moscow",
+      dates: [
+        {
+          date: "2026-12-23",
+          slots: [{ startsAt: "2026-12-23T09:00:00+03:00", endsAt: "2026-12-23T09:30:00+03:00" }],
+        },
+      ],
+    });
+    vi.mocked(createBooking).mockResolvedValue({
+      meetingTypeId: "intro-call",
+      meetingTypeName: "Знакомство",
+      startsAt: "2026-12-23T09:00:00+03:00",
+      endsAt: "2026-12-23T09:30:00+03:00",
+      name: guestName,
+      email: "guest@example.com",
+    });
+    window.history.replaceState({}, "", "/booking?meetingTypeId=intro-call");
+
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "09:00 — 09:30" }));
+    const nameInput = screen.getByLabelText("Имя") as HTMLInputElement;
+    expect(nameInput.maxLength).toBe(-1);
+    fireEvent.change(nameInput, { target: { value: `  ${guestName}  ` } });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "guest@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Подтвердить запись" }));
+
+    await waitFor(() => {
+      expect(createBooking).toHaveBeenCalledWith({
+        meetingTypeId: "intro-call",
+        startsAt: "2026-12-23T09:00:00+03:00",
+        name: guestName,
+        email: "guest@example.com",
+      });
+    });
+  });
+
   it("refreshes slots after a stale-slot conflict and preserves guest details", async () => {
-    vi.mocked(listGuestMeetingTypes).mockResolvedValue([
+    vi.mocked(listMeetingTypes).mockResolvedValue([
       {
         id: "intro-call",
         name: "Знакомство",
@@ -243,7 +294,7 @@ describe("App", () => {
   });
 
   it("shows field validation errors returned by the booking API", async () => {
-    vi.mocked(listGuestMeetingTypes).mockResolvedValue([
+    vi.mocked(listMeetingTypes).mockResolvedValue([
       {
         id: "intro-call",
         name: "Знакомство",
@@ -278,7 +329,7 @@ describe("App", () => {
   });
 
   it("shows the guest catalog and links each meeting type to its availability", async () => {
-    vi.mocked(listGuestMeetingTypes).mockResolvedValue([
+    vi.mocked(listMeetingTypes).mockResolvedValue([
       {
         id: "intro-call",
         name: "Знакомство",
@@ -296,7 +347,7 @@ describe("App", () => {
     expect(screen.getByRole("link", { name: /выбрать знакомство/i }).getAttribute("href")).toBe(
       "/booking?meetingTypeId=intro-call",
     );
-    expect(listGuestMeetingTypes).toHaveBeenCalledOnce();
+    expect(listMeetingTypes).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button", { name: /выбрать время|подтвердить запись/i })).toBeNull();
   });
 

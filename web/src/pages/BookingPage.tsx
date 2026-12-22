@@ -6,7 +6,7 @@ import { buttonVariants } from "../components/ui/button";
 import SiteFrame from "../components/SiteFrame";
 import { getAvailability } from "../availability-api";
 import { createBooking } from "../bookings-api";
-import { listGuestMeetingTypes } from "../meeting-types-api";
+import { listMeetingTypes } from "../meeting-types-api";
 import type {
   AvailabilityResponse,
   AvailabilitySlot,
@@ -34,7 +34,7 @@ export default function BookingPage() {
 
   useEffect(() => {
     let active = true;
-    listGuestMeetingTypes()
+    listMeetingTypes()
       .then((items) => {
         if (active) {
           setMeetingTypes(items);
@@ -319,7 +319,6 @@ export default function BookingPage() {
                   autoComplete="name"
                   className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm font-normal outline-none transition focus-visible:ring-2 focus-visible:ring-ring"
                   id="guest-name"
-                  maxLength={30}
                   name="name"
                   onChange={(event) => {
                     setGuestName(event.target.value);

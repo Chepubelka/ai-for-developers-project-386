@@ -20,7 +20,7 @@ export default function HomePage() {
           </h1>
 
           <p className="mt-6 max-w-xl text-lg leading-8 text-muted-foreground">
-            Сервис записи на звонок поможет выбрать тип встречи и подходящее время — без долгой
+            Сервис бронирования звонков поможет выбрать тип встречи и подходящее время — без долгой
             переписки.
           </p>
 
@@ -35,7 +35,7 @@ export default function HomePage() {
               aria-live="polite"
             >
               <Clock3 aria-hidden="true" size={16} />
-              Запись доступна в демо-режиме
+              Бронирование доступно в демо-режиме
             </p>
           </div>
 
