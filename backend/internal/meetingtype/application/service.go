@@ -43,3 +43,7 @@ func (s *Service) List(ctx context.Context) ([]domain.MeetingType, error) {
 	}
 	return meetingTypes, nil
 }
+
+func (s *Service) Get(ctx context.Context, id string) (domain.MeetingType, error) {
+	return s.repository.Get(ctx, id)
+}

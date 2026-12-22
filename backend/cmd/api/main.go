@@ -10,6 +10,9 @@ import (
 	"syscall"
 	"time"
 
+	availabilityhttpapi "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/adapters/httpapi"
+	availabilitymemory "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/adapters/memory"
+	availabilityapplication "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/application"
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/health/adapters/httpapi"
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/health/application"
 	meetingtypehttpapi "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/adapters/httpapi"
@@ -35,8 +38,17 @@ func run() error {
 	mux.Handle("GET /health", httpapi.NewHealthHandler(healthService))
 	meetingTypeService := meetingtypeapplication.NewService(memory.NewMeetingTypeRepository())
 	meetingTypeHandler := meetingtypehttpapi.NewMeetingTypeHandler(meetingTypeService)
+	availabilityService, err := availabilityapplication.NewService(
+		meetingTypeService,
+		availabilitymemory.NewBookingReader(),
+		time.Now,
+	)
+	if err != nil {
+		return err
+	}
 	mux.Handle("/api/admin/meeting-types", meetingTypeHandler)
 	mux.Handle("/api/meeting-types", meetingTypeHandler)
+	mux.Handle("/api/availability", availabilityhttpapi.NewAvailabilityHandler(availabilityService))
 
 	server := &http.Server{
 		Addr:              address,

@@ -8,7 +8,13 @@ import {
 import { ArrowLeft, ArrowUpRight, CalendarDays, Check, Clock3, Sparkles } from "lucide-react";
 
 import { buttonVariants } from "./components/ui/button";
-import type { CreateMeetingTypeRequest, ErrorResponse, MeetingTypeResponse } from "./client";
+import type {
+  AvailabilityResponse,
+  CreateMeetingTypeRequest,
+  ErrorResponse,
+  MeetingTypeResponse,
+} from "./client";
+import { getAvailability } from "./availability-api";
 import { createMeetingType, listGuestMeetingTypes, listMeetingTypes } from "./meeting-types-api";
 
 const weekdays = ["ПН", "ВТ", "СР", "ЧТ", "ПТ"];
@@ -425,6 +431,9 @@ function BookingPage() {
   const [meetingTypes, setMeetingTypes] = useState<MeetingTypeResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [availability, setAvailability] = useState<AvailabilityResponse | null>(null);
+  const [isAvailabilityLoading, setIsAvailabilityLoading] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -454,6 +463,39 @@ function BookingPage() {
   const selectedMeetingType = meetingTypes.find(
     (meetingType) => meetingType.id === selectedMeetingTypeId,
   );
+
+  useEffect(() => {
+    if (!selectedMeetingType) {
+      return;
+    }
+
+    let active = true;
+    setAvailability(null);
+    setAvailabilityError("");
+    setIsAvailabilityLoading(true);
+    getAvailability(selectedMeetingType.id)
+      .then((result) => {
+        if (active) {
+          setAvailability(result);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setAvailabilityError(
+            "Не удалось загрузить свободные слоты. Попробуйте обновить страницу.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsAvailabilityLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedMeetingType]);
 
   return (
     <SiteFrame>
@@ -527,6 +569,67 @@ function BookingPage() {
             )}
           </section>
 
+          {selectedMeetingType ? (
+            <section aria-labelledby="availability-heading" className="mt-10">
+              <div className="mb-5">
+                <h2 className="text-xl font-semibold" id="availability-heading">
+                  Доступные слоты
+                </h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {selectedMeetingType.durationMinutes} минут · Пн–Пт, 09:00–17:00 ·{" "}
+                  {availability?.timeZone ?? "Europe/Moscow"}
+                </p>
+              </div>
+              {isAvailabilityLoading ? (
+                <p
+                  className="rounded-2xl border border-border p-5 text-sm text-muted-foreground"
+                  role="status"
+                >
+                  Загружаем свободные слоты…
+                </p>
+              ) : availabilityError ? (
+                <p
+                  className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 text-sm text-destructive"
+                  role="alert"
+                >
+                  {availabilityError}
+                </p>
+              ) : availability ? (
+                availability.dates.some((date) => date.slots.length > 0) ? (
+                  <ul className="space-y-3">
+                    {availability.dates.map((date) => (
+                      <li className="rounded-2xl border border-border bg-card p-5" key={date.date}>
+                        <h3 className="mb-3 font-medium capitalize">
+                          {formatAvailabilityDate(date.date)}
+                        </h3>
+                        {date.slots.length > 0 ? (
+                          <ul className="flex flex-wrap gap-2">
+                            {date.slots.map((slot) => (
+                              <li
+                                className="rounded-xl bg-primary/10 px-3 py-2 text-sm font-medium text-primary"
+                                key={slot.startsAt}
+                              >
+                                {formatSlotTime(slot.startsAt)} — {formatSlotTime(slot.endsAt)}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">
+                            Нет свободных слотов в этот день.
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">
+                    На ближайшие 14 дней свободных слотов нет.
+                  </p>
+                )
+              ) : null}
+            </section>
+          ) : null}
+
           <div className="mt-8">
             <a className={`${buttonVariants({ variant: "outline" })}`} href="/">
               <ArrowLeft aria-hidden="true" size={16} />
@@ -537,6 +640,23 @@ function BookingPage() {
       </section>
     </SiteFrame>
   );
+}
+
+function formatAvailabilityDate(date: string) {
+  return new Intl.DateTimeFormat("ru-RU", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "Europe/Moscow",
+  }).format(new Date(`${date}T12:00:00+03:00`));
+}
+
+function formatSlotTime(dateTime: string) {
+  return new Intl.DateTimeFormat("ru-RU", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Moscow",
+  }).format(new Date(dateTime));
 }
 
 export default App;

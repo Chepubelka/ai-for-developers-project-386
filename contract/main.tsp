@@ -49,6 +49,26 @@ model ErrorResponse {
   fields?: MeetingTypeFieldErrors;
 }
 
+model AvailabilitySlot {
+  @format("date-time")
+  startsAt: string;
+
+  @format("date-time")
+  endsAt: string;
+}
+
+model AvailabilityDate {
+  @format("date")
+  date: string;
+
+  slots: AvailabilitySlot[];
+}
+
+model AvailabilityResponse {
+  timeZone: string;
+  dates: AvailabilityDate[];
+}
+
 @route("/health")
 @get
 @summary("Check that the API is ready.")
@@ -63,6 +83,30 @@ op listAdminMeetingTypes():
   | {
       @statusCode statusCode: 200;
       @body body: MeetingTypeResponse[];
+    }
+  | {
+      @statusCode statusCode: 500;
+      @body body: ErrorResponse;
+    };
+
+@route("/api/availability")
+@get
+@summary("List available meeting slots for a guest.")
+@operationId("getAvailability")
+op getAvailability(
+  @query meetingTypeId: string,
+):
+  | {
+      @statusCode statusCode: 200;
+      @body body: AvailabilityResponse;
+    }
+  | {
+      @statusCode statusCode: 400;
+      @body body: ErrorResponse;
+    }
+  | {
+      @statusCode statusCode: 404;
+      @body body: ErrorResponse;
     }
   | {
       @statusCode statusCode: 500;

@@ -34,6 +34,21 @@ func (r *MeetingTypeRepository) Create(ctx context.Context, meetingType domain.M
 	return nil
 }
 
+func (r *MeetingTypeRepository) Get(ctx context.Context, id string) (domain.MeetingType, error) {
+	if err := ctx.Err(); err != nil {
+		return domain.MeetingType{}, err
+	}
+
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	meetingType, exists := r.meetingTypes[id]
+	if !exists {
+		return domain.MeetingType{}, ports.ErrMeetingTypeNotFound
+	}
+	return meetingType, nil
+}
+
 func (r *MeetingTypeRepository) List(ctx context.Context) ([]domain.MeetingType, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

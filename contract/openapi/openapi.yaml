@@ -59,6 +59,42 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateMeetingTypeRequest'
+  /api/availability:
+    get:
+      operationId: getAvailability
+      summary: List available meeting slots for a guest.
+      parameters:
+        - name: meetingTypeId
+          in: query
+          required: true
+          schema:
+            type: string
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvailabilityResponse'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/meeting-types:
     get:
       operationId: listGuestMeetingTypes
@@ -93,6 +129,43 @@ paths:
                 $ref: '#/components/schemas/HealthResponse'
 components:
   schemas:
+    AvailabilityDate:
+      type: object
+      required:
+        - date
+        - slots
+      properties:
+        date:
+          type: string
+          format: date
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailabilitySlot'
+    AvailabilityResponse:
+      type: object
+      required:
+        - timeZone
+        - dates
+      properties:
+        timeZone:
+          type: string
+        dates:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailabilityDate'
+    AvailabilitySlot:
+      type: object
+      required:
+        - startsAt
+        - endsAt
+      properties:
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
     CreateMeetingTypeRequest:
       type: object
       required:

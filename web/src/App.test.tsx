@@ -2,12 +2,17 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
+import { getAvailability } from "./availability-api";
 import { createMeetingType, listGuestMeetingTypes, listMeetingTypes } from "./meeting-types-api";
 
 vi.mock("./meeting-types-api", () => ({
   createMeetingType: vi.fn(),
   listGuestMeetingTypes: vi.fn(),
   listMeetingTypes: vi.fn(),
+}));
+
+vi.mock("./availability-api", () => ({
+  getAvailability: vi.fn(),
 }));
 
 afterEach(() => {
@@ -17,6 +22,7 @@ afterEach(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(getAvailability).mockResolvedValue({ timeZone: "Europe/Moscow", dates: [] });
 });
 
 describe("App", () => {
@@ -94,6 +100,40 @@ describe("App", () => {
     render(<App />);
 
     expect(await screen.findByText(/тип встречи «знакомство» выбран/i)).toBeTruthy();
+  });
+
+  it("shows Moscow availability slots for the selected meeting type", async () => {
+    vi.mocked(listGuestMeetingTypes).mockResolvedValue([
+      {
+        id: "intro-call",
+        name: "Знакомство",
+        description: "Короткий вводный разговор",
+        durationMinutes: 45,
+      },
+    ]);
+    vi.mocked(getAvailability).mockResolvedValue({
+      timeZone: "Europe/Moscow",
+      dates: [
+        {
+          date: "2026-12-23",
+          slots: [
+            {
+              startsAt: "2026-12-23T09:00:00+03:00",
+              endsAt: "2026-12-23T09:45:00+03:00",
+            },
+          ],
+        },
+      ],
+    });
+    window.history.replaceState({}, "", "/booking?meetingTypeId=intro-call");
+
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: /доступные слоты/i })).toBeTruthy();
+    expect(screen.getByText("09:00 — 09:45")).toBeTruthy();
+    expect(screen.getByText(/Europe\/Moscow/)).toBeTruthy();
+    expect(getAvailability).toHaveBeenCalledWith("intro-call");
+    expect(screen.queryByRole("button", { name: /подтвердить запись|забронировать/i })).toBeNull();
   });
 
   it("shows the guest catalog and links each meeting type to its availability", async () => {

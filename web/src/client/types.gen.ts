@@ -4,6 +4,21 @@ export type ClientOptions = {
     baseUrl: 'http://127.0.0.1:8080' | (string & {});
 };
 
+export type AvailabilityDate = {
+    date: string;
+    slots: Array<AvailabilitySlot>;
+};
+
+export type AvailabilityResponse = {
+    timeZone: string;
+    dates: Array<AvailabilityDate>;
+};
+
+export type AvailabilitySlot = {
+    startsAt: string;
+    endsAt: string;
+};
+
 export type CreateMeetingTypeRequest = {
     id: string;
     name: string;
@@ -91,6 +106,41 @@ export type CreateAdminMeetingTypeResponses = {
 };
 
 export type CreateAdminMeetingTypeResponse = CreateAdminMeetingTypeResponses[keyof CreateAdminMeetingTypeResponses];
+
+export type GetAvailabilityData = {
+    body?: never;
+    path?: never;
+    query: {
+        meetingTypeId: string;
+    };
+    url: '/api/availability';
+};
+
+export type GetAvailabilityErrors = {
+    /**
+     * The server could not understand the request due to invalid syntax.
+     */
+    400: ErrorResponse;
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: ErrorResponse;
+    /**
+     * Server error
+     */
+    500: ErrorResponse;
+};
+
+export type GetAvailabilityError = GetAvailabilityErrors[keyof GetAvailabilityErrors];
+
+export type GetAvailabilityResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: AvailabilityResponse;
+};
+
+export type GetAvailabilityResponse = GetAvailabilityResponses[keyof GetAvailabilityResponses];
 
 export type ListGuestMeetingTypesData = {
     body?: never;
