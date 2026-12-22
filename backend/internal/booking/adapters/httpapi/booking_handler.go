@@ -9,6 +9,7 @@ import (
 	"time"
 
 	bookingdomain "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/domain"
+	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/httpresponse"
 	meetingtypeports "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/ports"
 )
 
@@ -51,7 +52,7 @@ func listUpcomingBookings(service bookingService) http.HandlerFunc {
 		bookings, err := service.ListUpcomingBookings(r.Context(), time.Now())
 		if err != nil {
 			slog.Error("list upcoming bookings", "error", err)
-			writeJSON(w, http.StatusInternalServerError, errorResponse{
+			httpresponse.WriteJSON(w, http.StatusInternalServerError, errorResponse{
 				Message: "Не удалось загрузить предстоящие записи.",
 			})
 			return
@@ -68,7 +69,7 @@ func listUpcomingBookings(service bookingService) http.HandlerFunc {
 				Email:           booking.Email,
 			})
 		}
-		writeJSON(w, http.StatusOK, response)
+		httpresponse.WriteJSON(w, http.StatusOK, response)
 	}
 }
 
@@ -76,7 +77,7 @@ func createBooking(service bookingService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var request createBookingRequest
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-			writeJSON(w, http.StatusBadRequest, errorResponse{
+			httpresponse.WriteJSON(w, http.StatusBadRequest, errorResponse{
 				Message: "Проверьте данные бронирования.",
 			})
 			return
@@ -84,7 +85,7 @@ func createBooking(service bookingService) http.HandlerFunc {
 
 		startsAt, err := time.Parse(time.RFC3339, request.StartsAt)
 		if err != nil {
-			writeJSON(w, http.StatusBadRequest, errorResponse{
+			httpresponse.WriteJSON(w, http.StatusBadRequest, errorResponse{
 				Message: "Укажите время встречи в формате RFC 3339.",
 				Fields:  map[string]string{"startsAt": "Укажите корректные дату и время."},
 			})
@@ -101,27 +102,27 @@ func createBooking(service bookingService) http.HandlerFunc {
 			var validationError bookingdomain.ValidationError
 			switch {
 			case errors.As(err, &validationError):
-				writeJSON(w, http.StatusBadRequest, errorResponse{
+				httpresponse.WriteJSON(w, http.StatusBadRequest, errorResponse{
 					Message: "Проверьте данные гостя и выбранное время.",
 					Fields:  validationError.Fields,
 				})
 			case errors.Is(err, meetingtypeports.ErrMeetingTypeNotFound):
-				writeJSON(w, http.StatusNotFound, errorResponse{Message: "Тип встречи не найден."})
+				httpresponse.WriteJSON(w, http.StatusNotFound, errorResponse{Message: "Тип встречи не найден."})
 			case errors.Is(err, bookingdomain.ErrSlotUnavailable):
-				writeJSON(w, http.StatusConflict, errorResponse{
+				httpresponse.WriteJSON(w, http.StatusConflict, errorResponse{
 					Code:    "slot_unavailable",
 					Message: "Это время уже занято. Обновите список слотов и выберите другое время.",
 				})
 			default:
 				slog.Error("create booking", "error", err)
-				writeJSON(w, http.StatusInternalServerError, errorResponse{
+				httpresponse.WriteJSON(w, http.StatusInternalServerError, errorResponse{
 					Message: "Не удалось создать бронирование. Попробуйте ещё раз.",
 				})
 			}
 			return
 		}
 
-		writeJSON(w, http.StatusCreated, bookingResponse{
+		httpresponse.WriteJSON(w, http.StatusCreated, bookingResponse{
 			MeetingTypeID:   booking.MeetingTypeID,
 			MeetingTypeName: booking.MeetingTypeName,
 			StartsAt:        booking.StartsAt,
@@ -129,13 +130,5 @@ func createBooking(service bookingService) http.HandlerFunc {
 			Name:            booking.Name,
 			Email:           booking.Email,
 		})
-	}
-}
-
-func writeJSON(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(body); err != nil {
-		slog.Error("write JSON response", "error", err)
 	}
 }

@@ -1,17 +1,11 @@
 package domain
 
-import "time"
+import "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/calendar"
 
 const TimeZone = "Europe/Moscow"
 
-type BookingInterval struct {
-	StartsAt time.Time
-	EndsAt   time.Time
-}
-
 type Slot struct {
-	StartsAt time.Time
-	EndsAt   time.Time
+	calendar.Interval
 }
 
 type DateAvailability struct {

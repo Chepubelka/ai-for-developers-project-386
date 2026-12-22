@@ -89,10 +89,9 @@ func (s *Service) CreateBooking(ctx context.Context, request bookingdomain.Creat
 	}
 
 	booking := bookingdomain.Booking{
+		Interval:        selectedSlot.Interval,
 		MeetingTypeID:   meetingType.ID,
 		MeetingTypeName: meetingType.Name,
-		StartsAt:        selectedSlot.StartsAt,
-		EndsAt:          selectedSlot.EndsAt,
 		Name:            request.Name,
 		Email:           request.Email,
 	}

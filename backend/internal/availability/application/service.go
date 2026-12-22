@@ -7,6 +7,7 @@ import (
 
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/domain"
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/ports"
+	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/calendar"
 	meetingtypedomain "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/domain"
 )
 
@@ -83,10 +84,11 @@ func (s *Service) GetAvailability(ctx context.Context, meetingTypeID string) (do
 					s.location,
 				)
 				endsAt := startsAt.Add(time.Duration(meetingType.DurationMinutes) * time.Minute)
-				if overlapsBooking(startsAt, endsAt, bookings) {
+				slot := domain.Slot{Interval: calendar.Interval{StartsAt: startsAt, EndsAt: endsAt}}
+				if overlapsBooking(slot, bookings) {
 					continue
 				}
-				day.Slots = append(day.Slots, domain.Slot{StartsAt: startsAt, EndsAt: endsAt})
+				day.Slots = append(day.Slots, slot)
 			}
 		}
 		availability.Dates = append(availability.Dates, day)
@@ -94,9 +96,9 @@ func (s *Service) GetAvailability(ctx context.Context, meetingTypeID string) (do
 	return availability, nil
 }
 
-func overlapsBooking(startsAt, endsAt time.Time, bookings []domain.BookingInterval) bool {
+func overlapsBooking(slot domain.Slot, bookings []calendar.Interval) bool {
 	for _, booking := range bookings {
-		if startsAt.Before(booking.EndsAt) && booking.StartsAt.Before(endsAt) {
+		if slot.Overlaps(booking) {
 			return true
 		}
 	}

@@ -2,13 +2,13 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/domain"
+	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/httpresponse"
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/ports"
 )
 
@@ -45,18 +45,18 @@ func getAvailability(service availabilityProvider) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		meetingTypeID := r.URL.Query().Get("meetingTypeId")
 		if meetingTypeID == "" {
-			writeJSON(w, http.StatusBadRequest, errorResponse{Message: "Укажите тип встречи."})
+			httpresponse.WriteJSON(w, http.StatusBadRequest, errorResponse{Message: "Укажите тип встречи."})
 			return
 		}
 
 		availability, err := service.GetAvailability(r.Context(), meetingTypeID)
 		if err != nil {
 			if errors.Is(err, ports.ErrMeetingTypeNotFound) {
-				writeJSON(w, http.StatusNotFound, errorResponse{Message: "Тип встречи не найден."})
+				httpresponse.WriteJSON(w, http.StatusNotFound, errorResponse{Message: "Тип встречи не найден."})
 				return
 			}
 			slog.Error("get availability", "error", err)
-			writeJSON(w, http.StatusInternalServerError, errorResponse{Message: "Не удалось загрузить доступные слоты."})
+			httpresponse.WriteJSON(w, http.StatusInternalServerError, errorResponse{Message: "Не удалось загрузить доступные слоты."})
 			return
 		}
 
@@ -77,14 +77,6 @@ func getAvailability(service availabilityProvider) http.HandlerFunc {
 			}
 			response.Dates = append(response.Dates, dateItem)
 		}
-		writeJSON(w, http.StatusOK, response)
-	}
-}
-
-func writeJSON(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(body); err != nil {
-		slog.Error("write JSON response", "error", err)
+		httpresponse.WriteJSON(w, http.StatusOK, response)
 	}
 }

@@ -4,8 +4,8 @@ import (
 	"context"
 	"sync"
 
-	availabilitydomain "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/domain"
 	bookingdomain "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/domain"
+	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/calendar"
 )
 
 type BookingRepository struct {
@@ -17,7 +17,7 @@ func NewBookingRepository() *BookingRepository {
 	return &BookingRepository{bookings: []bookingdomain.Booking{}}
 }
 
-func (r *BookingRepository) List(ctx context.Context) ([]availabilitydomain.BookingInterval, error) {
+func (r *BookingRepository) List(ctx context.Context) ([]calendar.Interval, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -28,9 +28,9 @@ func (r *BookingRepository) List(ctx context.Context) ([]availabilitydomain.Book
 		return nil, err
 	}
 
-	bookings := make([]availabilitydomain.BookingInterval, 0, len(r.bookings))
+	bookings := make([]calendar.Interval, 0, len(r.bookings))
 	for _, booking := range r.bookings {
-		bookings = append(bookings, availabilitydomain.BookingInterval{
+		bookings = append(bookings, calendar.Interval{
 			StartsAt: booking.StartsAt,
 			EndsAt:   booking.EndsAt,
 		})
@@ -50,7 +50,7 @@ func (r *BookingRepository) CreateIfAvailable(ctx context.Context, booking booki
 	}
 
 	for _, existing := range r.bookings {
-		if booking.StartsAt.Before(existing.EndsAt) && existing.StartsAt.Before(booking.EndsAt) {
+		if booking.Overlaps(existing.Interval) {
 			return bookingdomain.ErrSlotUnavailable
 		}
 	}

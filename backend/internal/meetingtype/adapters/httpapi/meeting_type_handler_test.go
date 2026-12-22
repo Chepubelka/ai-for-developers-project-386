@@ -167,6 +167,7 @@ func TestMeetingTypeFieldAndDurationLimitsAreInclusive(t *testing.T) {
 
 	requestBodies := []string{
 		`{"id":"a","name":"N","description":"","durationMinutes":15}`,
+		`{"id":"a","name":" ` + strings.Repeat("N", 100) + ` ","description":"","durationMinutes":15}`,
 		`{"id":"` + strings.Repeat("a", 64) + `","name":"` + strings.Repeat("N", 100) +
 			`","description":"` + strings.Repeat("D", 500) + `","durationMinutes":480}`,
 	}

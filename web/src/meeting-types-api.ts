@@ -3,21 +3,17 @@ import {
   listAdminMeetingTypes,
   listGuestMeetingTypes as listGuestMeetingTypesRequest,
 } from "./client";
-import { createClient } from "./client/client";
 import type { CreateMeetingTypeRequest, ErrorResponse, MeetingTypeResponse } from "./client";
-
-const meetingTypeClient = createClient({
-  baseUrl: typeof window === "undefined" ? "http://127.0.0.1:8080" : window.location.origin,
-});
+import { apiClient } from "./api-client";
 
 export async function listMeetingTypes(): Promise<MeetingTypeResponse[]> {
-  const result = await listAdminMeetingTypes({ client: meetingTypeClient, throwOnError: true });
+  const result = await listAdminMeetingTypes({ client: apiClient, throwOnError: true });
   return result.data;
 }
 
 export async function listGuestMeetingTypes(): Promise<MeetingTypeResponse[]> {
   const result = await listGuestMeetingTypesRequest({
-    client: meetingTypeClient,
+    client: apiClient,
     throwOnError: true,
   });
   return result.data;
@@ -29,7 +25,7 @@ export async function createMeetingType(
   try {
     const result = await createAdminMeetingType({
       body: meetingType,
-      client: meetingTypeClient,
+      client: apiClient,
       throwOnError: true,
     });
     return result.data as MeetingTypeResponse;

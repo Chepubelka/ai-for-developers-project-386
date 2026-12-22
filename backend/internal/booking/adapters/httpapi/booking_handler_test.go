@@ -16,6 +16,7 @@ import (
 	bookingmemory "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/adapters/memory"
 	bookingapplication "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/application"
 	bookingdomain "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/domain"
+	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/calendar"
 	meetingtypememory "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/adapters/memory"
 	meetingtypeapplication "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/application"
 )
@@ -99,10 +100,9 @@ func TestOwnerCanListUpcomingBookings(t *testing.T) {
 	}
 	for _, booking := range bookings {
 		err := store.CreateIfAvailable(context.Background(), bookingdomain.Booking{
+			Interval:        calendar.Interval{StartsAt: booking.startsAt, EndsAt: booking.endsAt},
 			MeetingTypeID:   booking.meetingTypeID,
 			MeetingTypeName: booking.meetingTypeName,
-			StartsAt:        booking.startsAt,
-			EndsAt:          booking.endsAt,
 			Name:            booking.name,
 			Email:           booking.email,
 		})
@@ -173,6 +173,7 @@ func TestBookingRejectsInvalidGuestDetails(t *testing.T) {
 		wantField  string
 	}{
 		{name: "missing name", guestName: "", guestEmail: "guest@example.com", wantField: "name"},
+		{name: "whitespace-only name", guestName: " \t ", guestEmail: "guest@example.com", wantField: "name"},
 		{name: "name exceeds thirty characters", guestName: strings.Repeat("А", 31), guestEmail: "guest@example.com", wantField: "name"},
 		{name: "name contains nonletters", guestName: "Гость 123", guestEmail: "guest@example.com", wantField: "name"},
 		{name: "missing email", guestName: "Гость", guestEmail: "", wantField: "email"},
@@ -219,7 +220,7 @@ func TestBookingAcceptsGuestFieldsAtMaximumLengths(t *testing.T) {
 	body, err := json.Marshal(map[string]string{
 		"meetingTypeId": "intro-call",
 		"startsAt":      "2026-12-23T09:00:00+03:00",
-		"name":          name,
+		"name":          " " + name + " ",
 		"email":         email,
 	})
 	if err != nil {
@@ -240,7 +241,7 @@ func TestBookingAcceptsGuestFieldsAtMaximumLengths(t *testing.T) {
 		t.Fatalf("decode booking: %v", err)
 	}
 	if confirmation.Name != name || confirmation.Email != email {
-		t.Errorf("guest data = %d name chars, %d email chars; want 30 and 50", utf8.RuneCountInString(confirmation.Name), utf8.RuneCountInString(confirmation.Email))
+		t.Errorf("guest data = %d name chars, %d email chars; want trimmed name with 30 chars and email with 50", utf8.RuneCountInString(confirmation.Name), utf8.RuneCountInString(confirmation.Email))
 	}
 }
 

@@ -290,8 +290,7 @@ components:
           format: date-time
         name:
           type: string
-          minLength: 1
-          maxLength: 30
+          pattern: ^\s*\S(?:[\s\S]{0,28}\S)?\s*$
         email:
           type: string
           minLength: 1
@@ -311,8 +310,7 @@ components:
           pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
         name:
           type: string
-          minLength: 1
-          maxLength: 100
+          pattern: ^\s*\S(?:[\s\S]{0,98}\S)?\s*$
         description:
           type: string
           maxLength: 500

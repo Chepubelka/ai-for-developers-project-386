@@ -72,6 +72,40 @@ function assertMatchesSchema(value, schema, document, path = "$") {
   }
 }
 
+function resolveSchema(schema, document) {
+  if (!schema?.$ref) {
+    return schema;
+  }
+
+  const schemaName = schema.$ref.split("/").at(-1);
+  const referencedSchema = document.components?.schemas?.[schemaName];
+  assert.ok(referencedSchema, `Unresolved schema reference: ${schema.$ref}`);
+  return referencedSchema;
+}
+
+function assertTrimmedNameConstraints(schema, maxLength, description) {
+  const nameSchema = resolveSchema(schema, openApiDocument);
+  assert.equal(nameSchema.type, "string", `${description} must be a string`);
+  assert.equal(
+    nameSchema.maxLength,
+    undefined,
+    `${description} must limit the trimmed value, not the raw input`,
+  );
+  assert.ok(nameSchema.pattern, `${description} must reject whitespace-only input by pattern`);
+
+  const pattern = new RegExp(nameSchema.pattern);
+  assert.ok(
+    pattern.test(`  ${"A".repeat(maxLength)}  `),
+    `${description} must allow a trimmed maximum`,
+  );
+  assert.ok(!pattern.test(""), `${description} must be required`);
+  assert.ok(!pattern.test(" \t\n"), `${description} must reject whitespace-only input`);
+  assert.ok(
+    !pattern.test("A".repeat(maxLength + 1)),
+    `${description} must reject an overlong trimmed value`,
+  );
+}
+
 const openApiDocument = parse(
   await readFile(resolve(projectRoot, "contract/openapi/openapi.yaml"), "utf8"),
 );
@@ -94,6 +128,25 @@ assert.ok(getAvailabilityOperation, "OpenAPI contract must define GET /api/avail
 const bookingsPath = "/api/bookings";
 const createBookingOperation = openApiDocument.paths?.[bookingsPath]?.post;
 assert.ok(createBookingOperation, "OpenAPI contract must define POST /api/bookings");
+const createMeetingTypeRequestSchema =
+  createMeetingTypeOperation.requestBody?.content?.["application/json"]?.schema;
+const createBookingRequestSchema =
+  createBookingOperation.requestBody?.content?.["application/json"]?.schema;
+assert.ok(
+  createMeetingTypeRequestSchema,
+  "Meeting-type creation must define a JSON request schema",
+);
+assert.ok(createBookingRequestSchema, "Booking creation must define a JSON request schema");
+assertTrimmedNameConstraints(
+  resolveSchema(createMeetingTypeRequestSchema, openApiDocument).properties?.name,
+  100,
+  "Meeting-type name",
+);
+assertTrimmedNameConstraints(
+  resolveSchema(createBookingRequestSchema, openApiDocument).properties?.name,
+  30,
+  "Booking name",
+);
 
 function jsonResponseSchema(operation, status, description) {
   const response = operation.responses?.[status];

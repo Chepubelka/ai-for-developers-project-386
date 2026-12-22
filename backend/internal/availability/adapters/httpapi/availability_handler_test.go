@@ -9,20 +9,20 @@ import (
 	"time"
 
 	availabilityapplication "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/application"
-	availabilitydomain "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/domain"
+	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/calendar"
 	meetingtypememory "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/adapters/memory"
 	meetingtypeapplication "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/application"
 )
 
 type bookingReaderStub struct {
-	bookings []availabilitydomain.BookingInterval
+	bookings []calendar.Interval
 }
 
-func (s bookingReaderStub) List(context.Context) ([]availabilitydomain.BookingInterval, error) {
+func (s bookingReaderStub) List(context.Context) ([]calendar.Interval, error) {
 	return s.bookings, nil
 }
 
-func newAvailabilityHandler(t *testing.T, duration int, bookings []availabilitydomain.BookingInterval) http.Handler {
+func newAvailabilityHandler(t *testing.T, duration int, bookings []calendar.Interval) http.Handler {
 	t.Helper()
 
 	meetingTypeService := meetingtypeapplication.NewService(meetingtypememory.NewMeetingTypeRepository())
@@ -44,7 +44,7 @@ func newAvailabilityHandler(t *testing.T, duration int, bookings []availabilityd
 func TestGuestCanBrowseAvailabilityAcrossTheNextFourteenCalendarDates(t *testing.T) {
 	t.Parallel()
 
-	handler := newAvailabilityHandler(t, 45, []availabilitydomain.BookingInterval{
+	handler := newAvailabilityHandler(t, 45, []calendar.Interval{
 		{
 			StartsAt: time.Date(2026, time.December, 23, 10, 0, 0, 0, time.FixedZone("MSK", 3*60*60)),
 			EndsAt:   time.Date(2026, time.December, 23, 11, 0, 0, 0, time.FixedZone("MSK", 3*60*60)),

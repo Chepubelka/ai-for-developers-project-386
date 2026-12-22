@@ -18,8 +18,7 @@ model CreateMeetingTypeRequest {
   @pattern("^[a-z0-9]+(?:-[a-z0-9]+)*$")
   id: string;
 
-  @minLength(1)
-  @maxLength(100)
+  @pattern("^\\s*\\S(?:[\\s\\S]{0,98}\\S)?\\s*$")
   name: string;
 
   @maxLength(500)
@@ -76,8 +75,7 @@ model CreateBookingRequest {
   @format("date-time")
   startsAt: string;
 
-  @minLength(1)
-  @maxLength(30)
+  @pattern("^\\s*\\S(?:[\\s\\S]{0,28}\\S)?\\s*$")
   name: string;
 
   @format("email")

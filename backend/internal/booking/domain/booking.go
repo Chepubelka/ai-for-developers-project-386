@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/calendar"
 )
 
 var (
@@ -12,10 +14,9 @@ var (
 )
 
 type Booking struct {
+	calendar.Interval
 	MeetingTypeID   string
 	MeetingTypeName string
-	StartsAt        time.Time
-	EndsAt          time.Time
 	Name            string
 	Email           string
 }

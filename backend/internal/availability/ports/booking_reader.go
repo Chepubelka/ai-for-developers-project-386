@@ -3,9 +3,9 @@ package ports
 import (
 	"context"
 
-	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/domain"
+	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/calendar"
 )
 
 type BookingReader interface {
-	List(context.Context) ([]domain.BookingInterval, error)
+	List(context.Context) ([]calendar.Interval, error)
 }

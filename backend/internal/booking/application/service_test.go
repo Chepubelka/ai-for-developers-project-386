@@ -7,6 +7,7 @@ import (
 
 	bookingmemory "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/adapters/memory"
 	bookingdomain "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/domain"
+	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/calendar"
 )
 
 func TestListUpcomingBookingsIncludesInProgressAndSortsByStart(t *testing.T) {
@@ -14,19 +15,16 @@ func TestListUpcomingBookingsIncludesInProgressAndSortsByStart(t *testing.T) {
 	store := bookingmemory.NewBookingRepository()
 	bookings := []bookingdomain.Booking{
 		{
+			Interval:        calendar.Interval{StartsAt: now.Add(-4 * time.Hour), EndsAt: now.Add(-3 * time.Hour)},
 			MeetingTypeName: "Завершённый",
-			StartsAt:        now.Add(-4 * time.Hour),
-			EndsAt:          now.Add(-3 * time.Hour),
 		},
 		{
+			Interval:        calendar.Interval{StartsAt: now.Add(-time.Hour), EndsAt: now.Add(time.Hour)},
 			MeetingTypeName: "В процессе",
-			StartsAt:        now.Add(-time.Hour),
-			EndsAt:          now.Add(time.Hour),
 		},
 		{
+			Interval:        calendar.Interval{StartsAt: now.Add(2 * time.Hour), EndsAt: now.Add(3 * time.Hour)},
 			MeetingTypeName: "Будущая",
-			StartsAt:        now.Add(2 * time.Hour),
-			EndsAt:          now.Add(3 * time.Hour),
 		},
 	}
 	for _, booking := range bookings {
@@ -49,9 +47,8 @@ func TestListUpcomingBookingsIncludesInProgressAndSortsByStart(t *testing.T) {
 
 	equalEndStore := bookingmemory.NewBookingRepository()
 	if err := equalEndStore.CreateIfAvailable(context.Background(), bookingdomain.Booking{
+		Interval:        calendar.Interval{StartsAt: now.Add(-time.Hour), EndsAt: now},
 		MeetingTypeName: "Окончание сейчас",
-		StartsAt:        now.Add(-time.Hour),
-		EndsAt:          now,
 	}); err != nil {
 		t.Fatalf("seed booking ending now: %v", err)
 	}
