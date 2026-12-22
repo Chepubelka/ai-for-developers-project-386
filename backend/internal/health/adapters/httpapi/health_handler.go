@@ -1,11 +1,10 @@
 package httpapi
 
 import (
-	"encoding/json"
-	"log/slog"
 	"net/http"
 
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/health/ports"
+	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/httpresponse"
 )
 
 type healthResponse struct {
@@ -15,10 +14,6 @@ type healthResponse struct {
 func NewHealthHandler(checker ports.HealthChecker) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		health := checker.Check(r.Context())
-
-		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(healthResponse{Status: health.Status}); err != nil {
-			slog.Error("write health response", "error", err)
-		}
+		httpresponse.WriteJSON(w, http.StatusOK, healthResponse{Status: health.Status})
 	})
 }

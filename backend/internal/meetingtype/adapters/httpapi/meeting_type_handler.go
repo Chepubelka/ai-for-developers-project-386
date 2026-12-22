@@ -14,7 +14,7 @@ import (
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/ports"
 )
 
-type meetingTypeCreator interface {
+type meetingTypeCreatorAndLister interface {
 	Create(context.Context, application.CreateMeetingTypeCommand) (domain.MeetingType, error)
 	List(context.Context) ([]domain.MeetingType, error)
 }
@@ -38,14 +38,14 @@ type errorResponse struct {
 	Fields  map[string]string `json:"fields,omitempty"`
 }
 
-func NewMeetingTypeHandler(service meetingTypeCreator) http.Handler {
+func NewMeetingTypeHandler(service meetingTypeCreatorAndLister) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/admin/meeting-types", createMeetingType(service))
 	mux.HandleFunc("GET /api/meeting-types", listMeetingTypes(service))
 	return mux
 }
 
-func listMeetingTypes(service meetingTypeCreator) http.HandlerFunc {
+func listMeetingTypes(service meetingTypeCreatorAndLister) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		meetingTypes, err := service.List(r.Context())
 		if err != nil {
@@ -62,7 +62,7 @@ func listMeetingTypes(service meetingTypeCreator) http.HandlerFunc {
 	}
 }
 
-func createMeetingType(service meetingTypeCreator) http.HandlerFunc {
+func createMeetingType(service meetingTypeCreatorAndLister) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var input createMeetingTypeRequest
 		decoder := json.NewDecoder(r.Body)
