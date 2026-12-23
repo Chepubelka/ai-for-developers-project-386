@@ -111,7 +111,7 @@ func TestOwnerCanListUpcomingBookings(t *testing.T) {
 		}
 	}
 
-	handler := NewBookingHandler(bookingapplication.NewService(nil, nil, store))
+	handler := newBookingTestMux(bookingapplication.NewService(nil, nil, store))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/admin/bookings", nil))
 
@@ -152,7 +152,7 @@ func TestOwnerCanListUpcomingBookings(t *testing.T) {
 
 func TestOwnerBookingsListIsEmptyArrayWhenThereAreNoBookings(t *testing.T) {
 	store := bookingmemory.NewBookingRepository()
-	handler := NewBookingHandler(bookingapplication.NewService(nil, nil, store))
+	handler := newBookingTestMux(bookingapplication.NewService(nil, nil, store))
 	response := httptest.NewRecorder()
 
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/admin/bookings", nil))
@@ -453,7 +453,7 @@ func newBookingHandlerWithBarrier(t *testing.T, synchronize bool) http.Handler {
 		provider = barrier
 	}
 	bookings := bookingapplication.NewService(meetingTypes, provider, store)
-	return NewBookingHandler(bookings)
+	return newBookingTestMux(bookings)
 }
 
 type bookingAvailabilityProvider interface {
@@ -486,4 +486,12 @@ func postBooking(t *testing.T, handler http.Handler, meetingTypeID, startsAt str
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/bookings", strings.NewReader(string(body))))
 	return response
+}
+
+func newBookingTestMux(service bookingService) http.Handler {
+	handler := NewBookingHandler(service)
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/bookings", handler.CreateGuestBooking)
+	mux.HandleFunc("GET /api/admin/bookings", handler.ListAdminBookings)
+	return mux
 }

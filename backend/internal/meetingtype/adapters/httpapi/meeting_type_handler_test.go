@@ -11,10 +11,18 @@ import (
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/application"
 )
 
+func newMeetingTypeTestHandler() http.Handler {
+	handler := NewMeetingTypeHandler(application.NewService(memory.NewMeetingTypeRepository()))
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/admin/meeting-types", handler.CreateAdminMeetingType)
+	mux.HandleFunc("GET /api/meeting-types", handler.ListGuestMeetingTypes)
+	return mux
+}
+
 func TestOwnerCanCreateMeetingType(t *testing.T) {
 	t.Parallel()
 
-	handler := NewMeetingTypeHandler(application.NewService(memory.NewMeetingTypeRepository()))
+	handler := newMeetingTypeTestHandler()
 	request := httptest.NewRequest(http.MethodPost, "/api/admin/meeting-types", strings.NewReader(
 		`{"id":"intro-call","name":"  Intro call  ","description":"A short introduction","durationMinutes":30}`,
 	))
@@ -49,7 +57,7 @@ func TestOwnerCanCreateMeetingType(t *testing.T) {
 func TestOwnerCanOmitMeetingTypeDescription(t *testing.T) {
 	t.Parallel()
 
-	handler := NewMeetingTypeHandler(application.NewService(memory.NewMeetingTypeRepository()))
+	handler := newMeetingTypeTestHandler()
 	request := httptest.NewRequest(http.MethodPost, "/api/admin/meeting-types", strings.NewReader(
 		`{"id":"intro-call","name":"Intro call","durationMinutes":30}`,
 	))
@@ -75,7 +83,7 @@ func TestOwnerCanOmitMeetingTypeDescription(t *testing.T) {
 func TestOwnerCanViewCreatedMeetingTypes(t *testing.T) {
 	t.Parallel()
 
-	handler := NewMeetingTypeHandler(application.NewService(memory.NewMeetingTypeRepository()))
+	handler := newMeetingTypeTestHandler()
 	createRequest := httptest.NewRequest(http.MethodPost, "/api/admin/meeting-types", strings.NewReader(
 		`{"id":"intro-call","name":"Intro call","description":"A short introduction","durationMinutes":30}`,
 	))
@@ -110,7 +118,7 @@ func TestOwnerCanViewCreatedMeetingTypes(t *testing.T) {
 func TestGuestCanViewMeetingTypeCatalog(t *testing.T) {
 	t.Parallel()
 
-	handler := NewMeetingTypeHandler(application.NewService(memory.NewMeetingTypeRepository()))
+	handler := newMeetingTypeTestHandler()
 	createRequest := httptest.NewRequest(http.MethodPost, "/api/admin/meeting-types", strings.NewReader(
 		`{"id":"intro-call","name":"Intro call","description":"A short introduction","durationMinutes":30}`,
 	))
@@ -145,7 +153,7 @@ func TestGuestCanViewMeetingTypeCatalog(t *testing.T) {
 func TestGuestMeetingTypeCatalogIsAnEmptyArrayBeforeTypesAreCreated(t *testing.T) {
 	t.Parallel()
 
-	handler := NewMeetingTypeHandler(application.NewService(memory.NewMeetingTypeRepository()))
+	handler := newMeetingTypeTestHandler()
 	response := httptest.NewRecorder()
 
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/meeting-types", nil))
@@ -165,7 +173,7 @@ func TestGuestMeetingTypeCatalogIsAnEmptyArrayBeforeTypesAreCreated(t *testing.T
 func TestAdminMeetingTypeListRouteIsNotExposed(t *testing.T) {
 	t.Parallel()
 
-	handler := NewMeetingTypeHandler(application.NewService(memory.NewMeetingTypeRepository()))
+	handler := newMeetingTypeTestHandler()
 	response := httptest.NewRecorder()
 
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/admin/meeting-types", nil))
@@ -186,7 +194,7 @@ func TestMeetingTypeFieldAndDurationLimitsAreInclusive(t *testing.T) {
 	}
 
 	for _, body := range requestBodies {
-		handler := NewMeetingTypeHandler(application.NewService(memory.NewMeetingTypeRepository()))
+		handler := newMeetingTypeTestHandler()
 		request := httptest.NewRequest(http.MethodPost, "/api/admin/meeting-types", strings.NewReader(body))
 		request.Header.Set("Content-Type", "application/json")
 		response := httptest.NewRecorder()
@@ -201,7 +209,7 @@ func TestMeetingTypeFieldAndDurationLimitsAreInclusive(t *testing.T) {
 func TestDuplicateMeetingTypeIDReturnsConflict(t *testing.T) {
 	t.Parallel()
 
-	handler := NewMeetingTypeHandler(application.NewService(memory.NewMeetingTypeRepository()))
+	handler := newMeetingTypeTestHandler()
 	for attempt := 0; attempt < 2; attempt++ {
 		name := "Intro call"
 		if attempt == 1 {
@@ -292,7 +300,7 @@ func TestInvalidMeetingTypeReturnsFieldErrors(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			handler := NewMeetingTypeHandler(application.NewService(memory.NewMeetingTypeRepository()))
+			handler := newMeetingTypeTestHandler()
 			request := httptest.NewRequest(http.MethodPost, "/api/admin/meeting-types", strings.NewReader(test.body))
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()

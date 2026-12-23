@@ -269,6 +269,7 @@ components:
         startsAt:
           type: string
           format: date-time
+          x-go-type: string
         name:
           type: string
           pattern: ^\p{White_Space}*(?=[\s\S]{1,30}\p{White_Space}*$)\p{L}(?:\p{L}|[ '’-]\p{L})*\p{White_Space}*$
@@ -277,6 +278,7 @@ components:
           minLength: 1
           maxLength: 50
           format: email
+          x-go-type: string
     CreateMeetingTypeRequest:
       type: object
       required:

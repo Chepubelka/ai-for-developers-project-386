@@ -13,7 +13,7 @@ func TestHealthEndpointMatchesContract(t *testing.T) {
 	t.Parallel()
 
 	mux := http.NewServeMux()
-	mux.Handle("GET /health", NewHealthHandler(application.NewHealthService()))
+	mux.HandleFunc("GET /health", NewHealthHandler(application.NewHealthService()).GetHealth)
 
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/health", nil))

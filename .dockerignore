@@ -5,6 +5,7 @@
 !pnpm-workspace.yaml
 !contract/package.json
 !backend/go.mod
+!backend/go.sum
 !backend/internal/**/*.go
 !backend/cmd/**/*.go
 !web/package.json

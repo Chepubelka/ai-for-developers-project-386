@@ -243,6 +243,11 @@ const createBookingSuccess = jsonResponseSchema(
   "201",
   "POST /api/bookings",
 );
+const createBookingValidationError = jsonResponseSchema(
+  createBookingOperation,
+  "400",
+  "POST /api/bookings",
+);
 const createBookingConflict = jsonResponseSchema(
   createBookingOperation,
   "409",
@@ -339,6 +344,19 @@ try {
     description: "Created by the API smoke test",
     durationMinutes: 30,
   };
+  const nullDescription = { ...meetingTypeInput, description: null };
+  assert.throws(
+    () => assertMatchesSchema(nullDescription, createMeetingTypeRequestSchema, openApiDocument),
+    /\$\.description must be a string/,
+  );
+  const nullDescriptionResponse = await createMeetingType(nullDescription);
+  assert.equal(nullDescriptionResponse.status, 400, "OpenAPI does not allow a null description");
+  assertMatchesSchema(
+    await nullDescriptionResponse.json(),
+    createMeetingTypeValidationError.schema,
+    openApiDocument,
+  );
+
   const createdResponse = await createMeetingType(meetingTypeInput);
   assert.equal(createdResponse.status, 201);
   assert.equal(
@@ -404,13 +422,21 @@ try {
     name: "Smoke Guest",
     email: "smoke@example.com",
   };
-  const createBooking = () =>
+  const createBooking = (body = JSON.stringify(bookingInput)) =>
     fetch(`http://127.0.0.1:${address.port}${bookingsPath}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(bookingInput),
+      body,
       signal: AbortSignal.timeout(1000),
     });
+  const invalidBooking = await createBooking(JSON.stringify(bookingInput) + "{}");
+  assert.equal(invalidBooking.status, 400, "A booking request must contain one JSON object");
+  assertMatchesSchema(
+    await invalidBooking.json(),
+    createBookingValidationError.schema,
+    openApiDocument,
+  );
+
   const bookingResponse = await createBooking();
   assert.equal(bookingResponse.status, 201);
   const createdBooking = await bookingResponse.json();

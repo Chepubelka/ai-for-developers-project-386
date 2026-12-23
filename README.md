@@ -17,7 +17,7 @@ MVP реализует каталог и административное соз
 ## Стек
 
 - Frontend: React, TypeScript, Vite, Tailwind CSS и компоненты shadcn/ui.
-- Контракт API: TypeSpec → OpenAPI 3.1 → типизированный TypeScript SDK (`@hey-api/openapi-ts`).
+- Контракт API: из TypeSpec генерируется OpenAPI 3.1, а из OpenAPI — TypeScript SDK (`@hey-api/openapi-ts`), Go-модели и HTTP-маршруты (`oapi-codegen`).
 - Backend: Go, HTTP-сервер стандартной библиотеки, слои domain/application/ports/adapters.
 - Инструменты и проверки: mise, hk, pitchfork, golangci-lint, Oxlint/Oxfmt, Vitest.
 
@@ -50,7 +50,7 @@ Backend smoke endpoint: http://127.0.0.1:8080/health
 mise daemons stop
 ```
 
-Сгенерировать OpenAPI и SDK после изменения TypeSpec-контракта:
+Сгенерировать OpenAPI, SDK и Go-код после изменения TypeSpec-контракта.
 
 ```bash
 mise run generate

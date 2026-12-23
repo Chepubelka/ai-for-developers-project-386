@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/apicontract"
 	availabilityapplication "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/application"
 	bookinghttpapi "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/adapters/httpapi"
 	bookingmemory "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/adapters/memory"
@@ -46,7 +47,7 @@ func newAvailabilityHandler(t *testing.T, duration int, bookings []calendar.Inte
 	if err != nil {
 		t.Fatalf("create availability service: %v", err)
 	}
-	return NewAvailabilityHandler(service)
+	return availabilityTestHandler(service)
 }
 
 func TestGuestCanBrowseAvailabilityAcrossTheNextFourteenCalendarDates(t *testing.T) {
@@ -143,7 +144,7 @@ func TestGuestAvailabilityOmitsOverlappingStartAfterAnotherTypeIsBooked(t *testi
 	}
 	bookings := bookinghttpapi.NewBookingHandler(bookingapplication.NewService(meetingTypes, availability, store))
 	booking := httptest.NewRecorder()
-	bookings.ServeHTTP(booking, httptest.NewRequest(
+	bookings.CreateGuestBooking(booking, httptest.NewRequest(
 		http.MethodPost,
 		"/api/bookings",
 		strings.NewReader(`{"meetingTypeId":"long-call","startsAt":"2026-12-23T10:00:00+03:00","name":"Гость","email":"guest@example.com"}`),
@@ -152,7 +153,7 @@ func TestGuestAvailabilityOmitsOverlappingStartAfterAnotherTypeIsBooked(t *testi
 		t.Fatalf("booking status = %d, want %d; body = %s", booking.Code, http.StatusCreated, booking.Body)
 	}
 
-	handler := NewAvailabilityHandler(availability)
+	handler := availabilityTestHandler(availability)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/availability?meetingTypeId=intro-call", nil))
 	if response.Code != http.StatusOK {
@@ -228,4 +229,17 @@ func TestGuestAvailabilityRejectsMissingAndUnknownMeetingType(t *testing.T) {
 			}
 		})
 	}
+}
+
+type availabilityTestServer struct {
+	apicontract.ServerInterface
+	handler *AvailabilityHandler
+}
+
+func (s availabilityTestServer) GetAvailability(w http.ResponseWriter, r *http.Request, params apicontract.GetAvailabilityParams) {
+	s.handler.GetAvailability(w, r, params)
+}
+
+func availabilityTestHandler(service availabilityProvider) http.Handler {
+	return apicontract.NewHandler(availabilityTestServer{handler: NewAvailabilityHandler(service)})
 }

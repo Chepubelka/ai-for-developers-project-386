@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/apicontract"
 	availabilityhttpapi "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/adapters/httpapi"
 	availabilityapplication "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/availability/application"
 	bookinghttpapi "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/booking/adapters/httpapi"
@@ -23,6 +24,13 @@ import (
 	"github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/adapters/memory"
 	meetingtypeapplication "github.com/Chepubelka/ai-for-developers-project-386/backend/internal/meetingtype/application"
 )
+
+type apiServer struct {
+	*availabilityhttpapi.AvailabilityHandler
+	*bookinghttpapi.BookingHandler
+	*httpapi.HealthHandler
+	*meetingtypehttpapi.MeetingTypeHandler
+}
 
 func main() {
 	if err := run(); err != nil {
@@ -40,11 +48,7 @@ func run() error {
 		address = net.JoinHostPort("0.0.0.0", port)
 	}
 
-	mux := http.NewServeMux()
-	healthService := application.NewHealthService()
-	mux.Handle("GET /health", httpapi.NewHealthHandler(healthService))
 	meetingTypeService := meetingtypeapplication.NewService(memory.NewMeetingTypeRepository())
-	meetingTypeHandler := meetingtypehttpapi.NewMeetingTypeHandler(meetingTypeService)
 	bookingRepository := bookingmemory.NewBookingRepository()
 	availabilityService, err := availabilityapplication.NewService(
 		meetingTypeService,
@@ -54,15 +58,18 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	mux.Handle("/api/admin/meeting-types", meetingTypeHandler)
-	mux.Handle("/api/meeting-types", meetingTypeHandler)
-	mux.Handle("/api/availability", availabilityhttpapi.NewAvailabilityHandler(availabilityService))
 	bookingService := bookingapplication.NewService(meetingTypeService, availabilityService, bookingRepository)
-	bookingHandler := bookinghttpapi.NewBookingHandler(bookingService)
-	mux.Handle("/api/bookings", bookingHandler)
-	mux.Handle("/api/admin/bookings", bookingHandler)
+
+	api := apicontract.NewHandler(apiServer{
+		AvailabilityHandler: availabilityhttpapi.NewAvailabilityHandler(availabilityService),
+		BookingHandler:      bookinghttpapi.NewBookingHandler(bookingService),
+		HealthHandler:       httpapi.NewHealthHandler(application.NewHealthService()),
+		MeetingTypeHandler:  meetingtypehttpapi.NewMeetingTypeHandler(meetingTypeService),
+	})
+	mux := http.NewServeMux()
+	mux.Handle("/api/", api)
+	mux.Handle("/health", api)
 	if webDir := os.Getenv("WEB_DIST_DIR"); webDir != "" {
-		mux.Handle("/api/", http.NotFoundHandler())
 		mux.Handle("/", http.FileServer(http.Dir(webDir)))
 
 		serveIndex := func(w http.ResponseWriter, r *http.Request) {

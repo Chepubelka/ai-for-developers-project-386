@@ -73,12 +73,14 @@ model CreateBookingRequest {
   meetingTypeId: string;
 
   @format("date-time")
+  @extension("x-go-type", "string")
   startsAt: string;
 
   @pattern("^\\p{White_Space}*(?=[\\s\\S]{1,30}\\p{White_Space}*$)\\p{L}(?:\\p{L}|[ '’-]\\p{L})*\\p{White_Space}*$")
   name: string;
 
   @format("email")
+  @extension("x-go-type", "string")
   @minLength(1)
   @maxLength(50)
   email: string;

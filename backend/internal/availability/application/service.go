@@ -68,7 +68,7 @@ func (s *Service) GetAvailability(ctx context.Context, meetingTypeID string) (do
 	for dayOffset := 0; dayOffset < 14; dayOffset++ {
 		date := tomorrow.AddDate(0, 0, dayOffset)
 		day := domain.DateAvailability{
-			Date:  date.Format(time.DateOnly),
+			Date:  date,
 			Slots: []domain.Slot{},
 		}
 		if date.Weekday() >= time.Monday && date.Weekday() <= time.Friday {
